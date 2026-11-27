@@ -2,15 +2,24 @@
 
 Path-traced renders of the board with its own LEDs as the light (Blender 4.0, Cycles, OptiX). Each seat's LEDs are
 rendered alone in the dark, plus one render with only the room light. Light adds, so any mix of seats, brightness and
-room light is exact: `mix.py` does it offline; the site (`docs/index.html`) does it live in WebGL, as a playable
-picker. `viewer.html` is the first landscape previewer (its images aren't kept).
+room light is exact: `mix.py` does it offline; `study.html` (brightness page: no overlays, drive current from resistor,
+cell state and LED bin) and the site (`docs/index.html`, playable picker) do it live in WebGL.
 
 ```
 kicad-cli pcb export glb -f --include-tracks --include-pads --include-zones --include-silkscreen --include-soldermask -o board.glb ../pcb/picker-box.kicad_pcb
-blender -b -P scene.py -- board.glb out all all 2048            # 5 views x (room, seat1..8) -> linear EXR + <view>.json
-blender -b -P export_web.py -- out ../../docs/board 7.15 88     # EXR -> WebP for the site, x/(1+x) encoded
-blender -b -P mix.py -- out/over_ still.png 7.15 "room=1,seat3=1"
+blender -b -P scene.py -- board.glb out_site site all all 2048     # the website's view: 9 layers + site.json
+blender -b -P scene.py -- board.glb out_study study all all 2048   # brightness page: 9 viewpoints x 9 layers
+blender -b -P export_web.py -- out_site ../../docs/board 7.15 88   # EXR -> WebP (x/(1+x) encoded)
+blender -b -P export_web.py -- out_study study 7.15 88
+blender -b -P scene.py -- board.glb out blend                      # out/picker-lit.blend: interactive (see below)
+blender -b -P scene.py -- board.glb out movie all all 256          # fly-around MP4; env ROOM_LUX, LED_MCD
+blender -b -P mix.py -- out_site/site_ still.png 7.15 "room=1,seat3=1"
 ```
+
+**Interactive file** (`out/picker-lit.blend`, not committed): open it, hover the 3D view and press Z then Rendered (it opens in
+Rendered already), orbit with the middle mouse, Space plays the spinning light and camera orbit; Numpad 0 looks through the
+movie camera. Scene properties (Properties > Scene > Custom Properties): `led_mcd` per LED at 100%, `room_lux`, `seat1_on`..
+`seat8_on` (keyed for the spin; delete their keys to set them by hand).
 
 - Use absolute paths for the folders. Blender sometimes crashes on exit (or at the start of a run) after writing; re-run that view.
 - 7.15 is the exposure that shows 18% grey at 300 lux as 0.18 (scene.py prints it).
@@ -23,4 +32,4 @@ blender -b -P mix.py -- out/over_ still.png 7.15 "room=1,seat3=1"
 - Model fixes made in the script: the holder's imported normals are dropped and its body is white translucent plastic
   (contacts metal, EasyEDA logo decal covered); the 1206 cap is recoloured; a CR2032 is added, held up by the holder with
   its top 0.3 mm below the holder's; the JISP header is removed (holes only on the real board).
-- The WebP set for 5 views is a few MB; check its size before committing it.
+- Image sets (docs/board 0.6 MB, study/ 2.3 MB) are left uncommitted until checked.

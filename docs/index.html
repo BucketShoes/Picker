@@ -89,17 +89,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <p>A render of the club's picker board. Everyone holds a button; 3 seconds after the last change a light runs round the held seats and stops on who goes first. MODE switches to the classic picker, where anyone can tap anywhere.</p>
 
   <div class="group">
-    <div class="label">Where you are</div>
-    <div class="chips" id="views"></div>
-  </div>
-  <div class="group">
     <div class="label">Room light</div>
     <div class="chips" id="lights"></div>
-  </div>
-  <div class="group">
-    <div class="label">LED brightness</div>
-    <div class="chips" id="bins"></div>
-    <p class="fine">The board's LEDs come in brightness bins from 145 to 300 mcd at 20 mA. From the coin cell they run at about 4 mA, about a fifth of that.</p>
   </div>
   <div class="group">
     <a class="classic" href="classic.html">Classic picker (tap anywhere, any number of players)</a>
@@ -109,15 +100,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
 <script>
 (() => {
-  const VIEWS = [
-    ["over", "Leaning over"], ["stand3", "Standing, seat 3"], ["sit3", "Sitting, seat 3"],
-    ["stand4", "Standing, seat 4"], ["sit4", "Sitting, seat 4"]
-  ];
+  const VIEW = "site";   // overhead, tilted 25 deg towards the seats 4/5 end
   const LIGHTS = [  // lux at the table
     [2, "Dark"], [50, "Dim bar"], [150, "Home"], [500, "Office"], [1000, "Bright shop"], [10000, "Overcast, outdoors"], [100000, "Sunlight"]
   ];
-  const BINS = [[145, "Dimmest bin", "145 mcd"], [210, "Typical", "210 mcd"], [300, "Brightest bin", "300 mcd"]];
-  const RENDER_LUX = 300, RENDER_BIN = 210;   // what the images were rendered at (46 mcd per LED at 4.2 mA)
+  const RENDER_LUX = 300, RENDER_MCD = 46;   // what the images were rendered at
+  const BOARD_MCD = 34;   // the board as designed: 270 ohm, typical bin, fresh cell (about 3.2 mA per LED)
   const LAYERS = ["room", "seat1", "seat2", "seat3", "seat4", "seat5", "seat6", "seat7", "seat8"];
   const GAMMA16 = [0, 1, 2, 3, 4, 6, 8, 10, 13, 16, 20, 25, 31, 38, 47, 63];   // firmware duty table, 0..63
   // Grid cells, top to bottom: [left seat, right seat]. Seats 1-4 run down the right edge, 5-8 up the left.
@@ -125,7 +113,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
   const store = { get(k, d) { try { const v = localStorage.getItem("picker." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
                   set(k, v) { try { localStorage.setItem("picker." + k, JSON.stringify(v)); } catch {} } };
-  const opt = { view: store.get("view", "over"), lux: store.get("lux", 500), bin: store.get("bin", 210) };
+  const opt = { lux: store.get("lux", 500) };
 
   const stage = document.getElementById("stage"), cv = document.getElementById("cv");
   const gridEl = document.getElementById("grid"), modeEl = document.getElementById("mode");
@@ -171,11 +159,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   }
 
   // ---- layout ------------------------------------------------------------------------------------------------------
-  // The touch grid is the same on screen for every view: the board's outline as the overhead view shows it,
-  // as wide as fits with at least ~7% of the height left as table (top and bottom) to scroll from.
-  // The overhead image is fitted to it exactly; the other views are fitted to the same height and only show the board.
-  const GRID_ASPECT = 0.632;            // overhead board outline, width / height
-  const MODE_REL = [0.49, 0.107];       // MODE switch centre within that outline (from over.json)
+  // The touch grid is the board's outline in the image, as wide as fits with at least ~7% of the height left as
+  // table (top and bottom) to scroll from. MODE sits where the image's MODE switch is.
+  let GRID_ASPECT = 0.632, MODE_REL = [0.49, 0.107];   // replaced from site.json once it loads
   let cur = null, imgRect = [0, 0, 1, 1], W = 0, H = 0;
   const SVGNS = "http://www.w3.org/2000/svg", linesEl = document.getElementById("lines");
   const cells = {};   // seat -> outline path
@@ -201,6 +187,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     const dpr = Math.min(devicePixelRatio || 1, 2);
     W = stage.clientWidth; H = stage.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
+    if (cur) {
+      const [iw, ih] = cur.meta.size, q = cur.meta.board, m = cur.meta.switch.mode;
+      const x0 = Math.min(...q.map(p => p[0])), x1 = Math.max(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), y1 = Math.max(...q.map(p => p[1]));
+      GRID_ASPECT = (x1 - x0) * iw / ((y1 - y0) * ih);
+      MODE_REL = [(m[0] - x0) / (x1 - x0), (m[1] - y0) / (y1 - y0)];
+    }
     const gw = Math.min(W * 0.96, H * 0.86 * GRID_ASPECT), gh = gw / GRID_ASPECT;
     gridBox = { x: (W - gw) / 2, y: (H - gh) / 2, w: gw, h: gh };
     for (const el of [gridEl, linesEl]) Object.assign(el.style, { left: gridBox.x + "px", top: gridBox.y + "px", width: gw + "px", height: gh + "px" });
@@ -216,7 +208,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     const s = Math.min(gw / (bx1 - bx0), gh / (by1 - by0));
     const ox = W / 2 - (bx0 + bx1) / 2 * s, oy = H / 2 - (by0 + by1) / 2 * s;
     imgRect = [ox / W, oy / H, iw * s / W, ih * s / H];
-    modeEl.style.color = opt.view === "over" ? "transparent" : "";   // the silk already says MODE from overhead
+    modeEl.style.color = "transparent";   // the silk already says MODE
     draw();
   }
   addEventListener("resize", layout);
@@ -228,7 +220,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     gl.viewport(0, 0, cv.width, cv.height);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
     for (let i = 0; i < 9; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, cur.tex[i]); }
-    const ledScale = opt.bin / RENDER_BIN;
+    const ledScale = BOARD_MCD / RENDER_MCD;
     gl.uniform1fv(uK, new Float32Array([opt.lux / RENDER_LUX, ...led.slice(1).map(d => d / 63 * ledScale)]));
     // Eyes adapt: the room always looks about normal; the LEDs look brighter in the dark and fade out in sunlight.
     gl.uniform1f(uEx, RENDER_LUX / Math.max(opt.lux, 15));
@@ -321,30 +313,17 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     const btns = items.map(it => {
       const b = document.createElement("button"); b.type = "button";
       b.innerHTML = label(it);
-      b.onclick = () => { opt[key] = it[0]; store.set(key, it[0]); sync(); if (key === "view") setView(it[0]); else draw(); };
+      b.onclick = () => { opt[key] = it[0]; store.set(key, it[0]); sync(); draw(); };
       box.append(b); return [it[0], b];
     });
     const sync = () => btns.forEach(([v, b]) => b.setAttribute("aria-pressed", v === opt[key] ? "true" : "false"));
     sync();
   }
-  chips("views", VIEWS, "view", ([, l]) => l);
   chips("lights", LIGHTS, "lux", ([lux, l]) => `${l}<small>${lux.toLocaleString("en")} lux</small>`);
-  chips("bins", BINS, "bin", ([, l, d]) => `${l}<small>${d}</small>`);
 
-  let firstLoad = true;
-  async function setView(v) {
-    try {
-      const r = await loadView(v);
-      if (opt.view !== v) return;
-      cur = r; layout();
-      if (firstLoad) { firstLoad = false; setLive(""); requestAnimationFrame(tick); }
-    } catch (e) {
-      if (firstLoad) location.replace("classic.html");   // board images missing: fall back to the classic picker
-      else setLive("Couldn't load that view");
-    }
-  }
-  if (!VIEWS.some(([v]) => v === opt.view)) opt.view = "over";
-  layout(); setView(opt.view);
+  layout();
+  loadView(VIEW).then(r => { cur = r; layout(); setLive(""); requestAnimationFrame(tick); })
+    .catch(() => location.replace("classic.html"));   // board images missing: fall back to the classic picker
 })();
 </script>
 </body>

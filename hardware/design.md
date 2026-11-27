@@ -109,9 +109,14 @@ CR2032 − ── GND
   - about 10 mA per LED (LED rating 25 mA DC; KT-0603R datasheet rev A.0);
   - 20 mA per pin (rated 40 mA; test condition 20 mA at 5 V);
   - at most 80 mA per port group and per GND pin, with seats spread across groups (limits 100 mA each; DS40001906C Table 33-1 and page 407 notes).
-- **From the cell** that gives about 4 mA per LED at full brightness (fresh cell), which is the brightest it ever gets. PWM dims the rest.
-- **PWM** at 1 kHz or more. On the 328PB all 8 seats get hardware PWM (Timers 0–4), so it costs no CPU. On a 328P, seats 6–8 (PD0–PD2) need
-  software PWM: a few brightness steps at 1 MHz, more if firmware raises the clock prescaler to 2–4 MHz (fine down to 1.8 V).
+- **From the cell** (corrected 28 Nov 2026; the earlier "about 4 mA" was rough): one seat at 100% is about 3.2 mA per LED on a
+  fresh cell, 3.0 mA half-used, 2.7 mA at 2/3 used, i.e. about 34, 32 and 28 mcd for a typical bin. The limit is headroom: a
+  3.0 V cell less the LED's ~1.9 V leaves ~1 V for resistor and pin. 150 Ω gives ~50% more (51 / 47 mcd), 120 Ω ~70% (58 / 53).
+  Cell figures from FDK CR2032 DS_935: ~3.0 V open circuit; 10 mA and 50 mA × 15 s pulse curves give ~10 Ω fresh, ~20 Ω at
+  half capacity, ~35 Ω at 160 mAh; ratings 4 mA continuous, 20 mA pulse. Model and per-case table: [`render/study.html`](render/study.html).
+- **PWM:** software, 6-bit, about 500 Hz on Timer 2 (firmware). PWM sets the average only; it can't make anything brighter than 100%.
+  The MCU's limits (40 mA per pin, 100 mA per VCC/GND pin, 100 mA per port group "under steady state") have no pulse rating, so
+  they're treated as instantaneous.
 
 ## Pin map (as on the board and in the schematic, 27 Nov 2026)
 

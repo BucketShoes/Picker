@@ -1,16 +1,15 @@
 ﻿# Blender 4.0 (Cycles) scene for the picker box, lit by its own LEDs.
-# Usage: blender -b -P scene.py -- board.glb outdir views(comma list or "all") layers(comma list or "all") samples
+# Usage: blender -b -P scene.py -- board.glb outdir mode views layers samples   (env LED_MCD, ROOM_LUX for movie/blend)
 #   layers: room, seat1..seat8.  Writes linear EXR per view/layer, unexposed (exposure applied when viewing).
 import bpy, sys, math, os, json
 from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
-GLB, OUT = args[0], args[1]
-VIEWS = args[2] if len(args) > 2 else "all"
-LAYERS = args[3] if len(args) > 3 else "all"
-SAMPLES = int(args[4]) if len(args) > 4 else 512
-RES = (1000, 2000)   # portrait: the board's long axis runs up the screen
+GLB, OUT, MODE = args[0], args[1], args[2]      # MODE: site | study | movie | blend
+VIEWS = args[3] if len(args) > 3 else "all"
+LAYERS = args[4] if len(args) > 4 else "all"
+SAMPLES = int(args[5]) if len(args) > 5 else 512
 os.makedirs(OUT, exist_ok=True)
 
 # --- physical numbers -------------------------------------------------------------------------------------------
@@ -176,52 +175,48 @@ bg = world.node_tree.nodes["Background"]
 bg.inputs["Color"].default_value = (0.9, 0.88, 0.85, 1)
 WORLD_STRENGTH = ROOM_LUX * 0.2 / 683 / math.pi   # ambient fill = 20% of the room light
 
-# --- cameras: portrait, board +y up the screen, framed so the board fills the width --------------------------------
+# --- cameras -----------------------------------------------------------------------------------------------------
+from mathutils import Matrix
 bpy.context.view_layer.update()
 BOARD = [Vector((sx * 0.0265, sy * 0.041, 0.0016)) for sx in (-1, 1) for sy in (-1, 1)]
 TALL = [bpy.data.objects[f"SW{i}"].matrix_world.translation + Vector((0, 0, 0.005)) for i in (1, 4, 5, 8)]
-sc.render.resolution_x, sc.render.resolution_y = RES
 
-def cam(name, az_deg, el_deg, dist):
+def aim(c, loc, up):
+    c.location = loc
+    f = (Vector((0, 0, 0.003)) - loc).normalized()
+    r = f.cross(Vector(up)).normalized()
+    u = r.cross(f)
+    c.rotation_euler = Matrix((r, u, -f)).transposed().to_euler()
+
+def cam(name, az_deg, el_deg, dist, up=(0, 1, 0), fill=(0.88, 0.80)):
+    """up=(0,1,0): board +y up the screen (site); up=(0,0,1): level horizon (study). Fits the board to `fill`."""
     az, el = math.radians(az_deg), math.radians(el_deg)
     loc = Vector((dist * math.cos(el) * math.cos(az), dist * math.cos(el) * math.sin(az), dist * math.sin(el)))
     c = bpy.data.objects.new(name, bpy.data.cameras.new(name))
     sc.collection.objects.link(c)
-    c.location = loc
-    f = (Vector((0, 0, 0.003)) - loc).normalized()
-    r = f.cross(Vector((0, 1, 0))).normalized()   # screen right
-    u = r.cross(f)                                 # screen up, as close to board +y as the view allows
-    from mathutils import Matrix
-    c.rotation_euler = Matrix((r, u, -f)).transposed().to_euler()
+    aim(c, loc, up)
     c.data.sensor_fit = "AUTO"; c.data.sensor_width = 36; c.data.lens = 100
     c.data["az"] = az_deg
     sc.camera = c
-    for _ in range(6):   # fit: board 88% of the width or 80% of the height, centred
+    rx, ry = sc.render.resolution_x, sc.render.resolution_y
+    for _ in range(6):
         bpy.context.view_layer.update()
         pts = [world_to_camera_view(sc, c, p) for p in BOARD + TALL]
         x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
         y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
-        k = max((x1 - x0) / 0.88, (y1 - y0) / 0.80)
+        k = max((x1 - x0) / fill[0], (y1 - y0) / fill[1])
         c.data.lens /= k
-        c.data.shift_x += ((x0 + x1) / 2 - 0.5) * RES[0] / max(RES) * k
-        c.data.shift_y += ((y0 + y1) / 2 - 0.5) * RES[1] / max(RES) * k
+        c.data.shift_x += ((x0 + x1) / 2 - 0.5) * rx / max(rx, ry) * k
+        c.data.shift_y += ((y0 + y1) / 2 - 0.5) * ry / max(rx, ry) * k
     return c
-
-SEAT3_AZ, SEAT4_AZ = -12, -40   # where those players sit, seen from the board centre (seats 1-4 are the +x side)
-views = {
-    "over":   cam("over", SEAT3_AZ, 80, 0.55),    # standing at seat 3, leaning over: nearly straight down
-    "stand3": cam("stand3", SEAT3_AZ, 55, 0.70),
-    "sit3":   cam("sit3", SEAT3_AZ, 30, 0.60),
-    "stand4": cam("stand4", SEAT4_AZ, 55, 0.70),
-    "sit4":   cam("sit4", SEAT4_AZ, 30, 0.60),
-}
 
 def meta(c):
     sc.camera = c; bpy.context.view_layer.update()
     pr = lambda p: [round(v, 4) for v in (world_to_camera_view(sc, c, p).x, 1 - world_to_camera_view(sc, c, p).y)]
     sw = {f"seat{i}": pr(bpy.data.objects[f"SW{i}"].matrix_world.translation + Vector((0, 0, 0.005))) for i in range(1, 9)}
     sw["mode"] = pr(bpy.data.objects["SWMODE"].matrix_world.translation + Vector((0, 0, 0.0019)))
-    return {"board": [pr(p) for p in (BOARD[1], BOARD[3], BOARD[2], BOARD[0])], "switch": sw, "size": list(RES)}
+    return {"board": [pr(p) for p in (BOARD[1], BOARD[3], BOARD[2], BOARD[0])], "switch": sw,
+            "size": [sc.render.resolution_x, sc.render.resolution_y]}
 
 # --- render settings --------------------------------------------------------------------------------------------
 sc.render.engine = "CYCLES"
@@ -239,9 +234,6 @@ sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
 sc.render.film_transparent = False
 sc.view_settings.view_transform = "Standard"
 sc.view_settings.exposure = 0
-sc.render.image_settings.file_format = "OPEN_EXR"
-sc.render.image_settings.color_depth = "16"
-sc.render.image_settings.exr_codec = "DWAA"
 
 def set_layer(layer):
     room = layer == "room"
@@ -251,20 +243,111 @@ def set_layer(layer):
         m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = \
             LED_STRENGTH if layer == f"seat{s}" else 0.0
 
-vnames = list(views) if VIEWS == "all" else VIEWS.split(",")
-lnames = ["room"] + [f"seat{s}" for s in range(1, 9)] if LAYERS == "all" else LAYERS.split(",")
-allmeta = {}
-for v in vnames:
-    sc.camera = views[v]
-    place_light(views[v].data["az"])
-    allmeta[v] = meta(views[v])
-    json.dump(allmeta[v], open(os.path.join(OUT, f"{v}.json"), "w"))
-    sc.camera = views[v]
-    for l in lnames:
-        set_layer(l)
-        sc.render.filepath = os.path.join(OUT, f"{v}_{l}.exr")
-        bpy.ops.render.render(write_still=True)
+def render_layers(views, vnames, lnames):
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "16"
+    sc.render.image_settings.exr_codec = "DWAA"
+    for v in vnames:
+        sc.camera = views[v]
+        place_light(views[v].data["az"])
+        json.dump(meta(views[v]), open(os.path.join(OUT, f"{v}.json"), "w"))
+        sc.camera = views[v]
+        for l in lnames:
+            set_layer(l)
+            sc.render.filepath = os.path.join(OUT, f"{v}_{l}.exr")
+            bpy.ops.render.render(write_still=True)
+            print("WROTE", sc.render.filepath)
+
+LAYER_NAMES = ["room"] + [f"seat{s}" for s in range(1, 9)]
+pick = lambda spec, allv: list(allv) if spec == "all" else spec.split(",")
+
+if MODE == "site":
+    # One view for the website: straight above the board but tilted 25 deg towards the seats 4/5 end, so the
+    # switch sides show and it reads as 3D while the grid stays square (left/right symmetric).
+    sc.render.resolution_x, sc.render.resolution_y = 1000, 2000
+    views = {"site": cam("site", -90, 65, 0.6)}
+    render_layers(views, pick(VIEWS, views), pick(LAYERS, LAYER_NAMES))
+
+elif MODE == "study":
+    # Brightness study: seated eye height all the way round (every 45 deg, 25 deg up), plus overhead. Level horizon.
+    sc.render.resolution_x, sc.render.resolution_y = 1200, 800
+    names = {0: "e", 45: "ne", 90: "n", 135: "nw", 180: "w", 225: "sw", 270: "s", 315: "se"}
+    views = {n: cam(n, a, 25, 0.6, up=(0, 0, 1), fill=(0.80, 0.80)) for a, n in names.items()}
+    views["top"] = cam("top", -90, 89.5, 0.6, up=(1, 0, 0), fill=(0.85, 0.85))
+    render_layers(views, pick(VIEWS, views), pick(LAYERS, LAYER_NAMES))
+
+else:
+    # Movie / interactive file. Scene custom properties drive the lights, so they can be changed in Blender:
+    #   led_mcd (per LED, at 100% duty), room_lux, seat1_on .. seat8_on (keyed: a light spinning round at full).
+    MCD, LUX = float(os.environ.get("LED_MCD", "51")), float(os.environ.get("ROOM_LUX", "500"))
+    sc["led_mcd"] = MCD; sc["room_lux"] = LUX
+    k_led = LED_STRENGTH / LED_MCD           # emission strength per mcd
+    for s, m in seat_mats.items():
+        sc[f"seat{s}_on"] = 0.0
+        sock = m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
+        fc = sock.driver_add("default_value"); dr = fc.driver; dr.type = "SCRIPTED"
+        for nm, path in (("mcd", '["led_mcd"]'), ("on", f'["seat{s}_on"]')):
+            v = dr.variables.new(); v.name = nm; v.targets[0].id_type = "SCENE"; v.targets[0].id = sc; v.targets[0].data_path = path
+        dr.expression = f"mcd * on * {k_led:.6f}"
+    place_light(-30)
+    k_room = ceil.data.energy / ROOM_LUX
+    for target, sockpath, kk in ((ceil.data, "energy", k_room), (bg.inputs["Strength"], "default_value", WORLD_STRENGTH / ROOM_LUX)):
+        dr = target.driver_add(sockpath).driver; dr.type = "SCRIPTED"
+        v = dr.variables.new(); v.name = "lux"; v.targets[0].id_type = "SCENE"; v.targets[0].id = sc; v.targets[0].data_path = '["room_lux"]'
+        dr.expression = f"lux * {kk:.9f}"
+    # Eyes adapted to the room: 18% grey at room_lux shows as 18%.
+    sc.view_settings.exposure = math.log2(683 * math.pi / max(LUX, 15))
+
+    # Camera orbits once per height: low (seated, 15 deg), mid (35), high (65); 8 s each at 30 fps.
+    FPS, SEG = 30, 240
+    sc.render.fps = FPS
+    sc.render.resolution_x, sc.render.resolution_y = 1280, 720
+    pivot = bpy.data.objects.new("orbit", None); sc.collection.objects.link(pivot)
+    c = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(c)
+    c.parent = pivot; c.data.sensor_width = 36; c.data.lens = 120
+    sc.camera = c
+    heights = [15, 35, 65]
+    for i, el in enumerate(heights):
+        f0 = 1 + i * SEG
+        loc = Vector((0.6 * math.cos(math.radians(el)), 0, 0.6 * math.sin(math.radians(el))))
+        aim(c, loc, (0, 0, 1))
+        for f in (f0, f0 + SEG - 1):
+            c.keyframe_insert("location", frame=f); c.keyframe_insert("rotation_euler", frame=f)
+        pivot.rotation_euler = (0, 0, 0); pivot.keyframe_insert("rotation_euler", frame=f0)
+        pivot.rotation_euler = (0, 0, math.radians(360 * (SEG - 1) / SEG)); pivot.keyframe_insert("rotation_euler", frame=f0 + SEG - 1)
+    for ob in (c, pivot):
+        for fc in ob.animation_data.action.fcurves:
+            for kp in fc.keyframe_points: kp.interpolation = "LINEAR" if ob is pivot else "CONSTANT"
+    # Spin: one seat at a time at full, clockwise, 4 frames each (a lap every ~1 s).
+    STEP = 4
+    for f in range(1, len(heights) * SEG + 1, STEP):
+        on = ((f - 1) // STEP) % 8 + 1
+        for s in range(1, 9):
+            sc[f"seat{s}_on"] = 1.0 if s == on else 0.0
+            sc.keyframe_insert(f'["seat{s}_on"]', frame=f)
+    for fc in sc.animation_data.action.fcurves:
+        for kp in fc.keyframe_points: kp.interpolation = "CONSTANT"
+    sc.frame_start, sc.frame_end = 1, len(heights) * SEG
+    sc.render.use_persistent_data = True
+
+    if MODE == "blend":
+        sc.cycles.preview_samples = 64
+        sc.cycles.use_preview_denoising = True
+        for scr in bpy.data.screens:
+            for area in scr.areas:
+                if area.type == "VIEW_3D":
+                    for sp in area.spaces:
+                        if sp.type == "VIEW_3D":
+                            sp.shading.type = "RENDERED"; sp.clip_start = 0.001
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.join(OUT, "picker-lit.blend"), compress=True)
+        print("SAVED blend")
+    else:   # movie
+        sc.cycles.samples = SAMPLES
+        sc.render.image_settings.file_format = "FFMPEG"
+        sc.render.ffmpeg.format = "MPEG4"; sc.render.ffmpeg.codec = "H264"
+        sc.render.ffmpeg.constant_rate_factor = "HIGH"; sc.render.ffmpeg.ffmpeg_preset = "GOOD"
+        sc.render.filepath = os.path.join(OUT, f"flyaround-{int(LUX)}lux-{int(MCD)}mcd.mp4")
+        bpy.ops.render.render(animation=True)
         print("WROTE", sc.render.filepath)
 
-# Exposure for viewing: 18% grey under ROOM_LUX should show as 0.18.
 print("EXPOSURE_SCALE", 0.18 / (0.18 * ROOM_LUX / 683 / math.pi))
