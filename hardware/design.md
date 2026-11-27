@@ -7,7 +7,7 @@ firmware only. Planned as a small run of handouts for the gaming club.
 Kept deliberately simple and cheap: no USB, no charger, no boost, no sound, no case. It runs from a CR2032 and sleeps until a
 button is pressed. Every part is SMD and on the top side, so the bottom is flat (stick-on feet, nothing to scratch a table).
 
-Status: **routed KiCad board** in [`pcb/`](pcb) (DRC clean; one re-route pass waits for the hi-res logo, see Open). Firmware started in [`firmware/`](firmware). Renders: [`pcb/render-top.png`](pcb/render-top.png), [`pcb/render-bottom.png`](pcb/render-bottom.png), [`pcb/render-angle.png`](pcb/render-angle.png), switch close-ups [`pcb/render-switch.png`](pcb/render-switch.png) and [`pcb/render-switch-side.png`](pcb/render-switch-side.png) (**hand-made switch model**, see below). All prices are USD.
+Status: **routed KiCad board** in [`pcb/`](pcb) (DRC clean; one re-route pass waits for the hi-res logo, see Open). Firmware started in [`firmware/`](firmware). Lit renders: [`render/`](render), shown live on the site ([`../docs`](../docs)). KiCad renders `pcb/render-*.png` are local only (git-ignored, so new versions don't pile up in history); the switch close-ups there show the **hand-made switch model**, see below. All prices are USD.
 
 ## Parts
 
@@ -64,7 +64,7 @@ Extended fees (about USD 3 each): **2** with the 328P (switches, holder), 3 with
   - Colours from the drawing's parts table: black PPA body and plunger, tin-plated plate, silver legs. Matches LCSC's product photos by eye.
   - Check against a real switch when one arrives. JLC's own viewer still shows EasyEDA's model.
 - **Plunger height** above the rim is H − 3.2: 1.1 (H 4.3), 1.3 (4.5), 1.8 (5.0), 2.3 (5.5); above the dome tops it is 0.55 less.
-  Side by side: [`pcb/render-switch-heights.png`](pcb/render-switch-heights.png), [`pcb/render-switch-heights-side.png`](pcb/render-switch-heights-side.png).
+  Side by side: `pcb/render-switch-heights.png`, `pcb/render-switch-heights-side.png` (local only).
   Same family at JLC, all 260 gf, Extended (JLC API, 26 Nov 2026):
 
   | H | Part | C-number | Stock | USD at 200 | EasyEDA land |
@@ -209,7 +209,7 @@ within a category don't cross.
   - GND is a pour on both sides. Every GND pad has its own via, and there's a 5 mm grid of stitching vias (kept off silkscreen).
   - Programming nets run on the bottom, dropping through under the chip body. Everything else is mostly on top.
   - Correct but autorouter-shaped: not symmetric, with some long detours (VCC especially). Tidy by hand in KiCad.
-  - Copper picture: [`pcb/route-copper.png`](pcb/route-copper.png), drawn by `tools/plot_copper.py`. Red/orange = top,
+  - Copper picture: `pcb/route-copper.png` (local only), drawn by `tools/plot_copper.py`. Red/orange = top,
     blue/cyan = bottom, orange = VCC, pink = VBAT, white dots = vias.
 - **DRC** (`kicad-cli pcb drc --schematic-parity`): 0 unconnected, 0 clearance errors, 0 parity issues. It lists only silkscreen
   warnings, none needing a fix (see Open 2).
