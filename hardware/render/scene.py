@@ -1,7 +1,8 @@
 ﻿# Blender 4.0 (Cycles) scene for the picker box, lit by its own LEDs.
 # Usage: blender -b -P scene.py -- board.glb outdir views(comma list or "all") layers(comma list or "all") samples
 #   layers: room, seat1..seat8.  Writes linear EXR per view/layer, unexposed (exposure applied when viewing).
-import bpy, sys, math, os
+import bpy, sys, math, os, json
+from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
@@ -9,11 +10,12 @@ GLB, OUT = args[0], args[1]
 VIEWS = args[2] if len(args) > 2 else "all"
 LAYERS = args[3] if len(args) > 3 else "all"
 SAMPLES = int(args[4]) if len(args) > 4 else 512
-RES = (1200, 800)
+RES = (1000, 2000)   # portrait: the board's long axis runs up the screen
 os.makedirs(OUT, exist_ok=True)
 
 # --- physical numbers -------------------------------------------------------------------------------------------
-LED_MCD = 40.0         # per LED at ~4 mA from the cell (LCSC page: 145-300 mcd at 20 mA; ~linear), water-clear
+LED_MCD = 46.0         # per LED at ~4.2 mA from the cell. KT-0603R rev A.0: Iv 145-300 mcd at 20 mA (sec. 5),
+                       # relative Iv ~0.22 at 4 mA (sec. 7 curve) -> 32-66 mcd; 46 = mid bin. 2θ½ 120° = Lambertian.
 ROOM_LUX = 300.0       # typical indoor room at table height
 RED = (1.0, 0.03, 0.0)  # ~625 nm, linear Rec.709
 LUM = 0.2126 * RED[0] + 0.7152 * RED[1] + 0.0722 * RED[2]
@@ -110,12 +112,18 @@ for name in ("BAT1",):
 bpy.context.view_layer.update()
 bat = bpy.data.objects["BAT1"]
 bc = bat.matrix_world.translation
-bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=0.01, depth=0.0032, location=(bc.x, bc.y, bc.z + 0.0004 + 0.0016))
+bpy.ops.mesh.primitive_cylinder_add(vertices=96, radius=0.01, depth=0.0032, location=(bc.x, bc.y, 0.00735 - 0.0003 - 0.0016))
 cell = bpy.context.object
 for p in cell.data.polygons: p.use_smooth = abs(p.normal.z) < 0.5   # smooth side, flat faces
 # JISP is holes only on the real board (header not fitted): drop its model.
 bpy.data.objects.remove(bpy.data.objects["JISP"])
 cell.data.materials.append(principled("cell", (0.78, 0.78, 0.8), metal=1.0, rough=0.22))
+
+# Holder body is white plastic (lets some light through); its contacts (mat_3) stay metal.
+M_HOLDER = principled("holder", (0.86, 0.86, 0.83), rough=0.45, sss=1.0, sss_r=(1.5, 1.3, 1.1))
+bo = bpy.data.objects["BAT1"]
+bo.data.materials[[i for i, mm in enumerate(bo.data.materials) if mm.name == "mat_1"][0]] = M_HOLDER
+bo.data.materials[[i for i, mm in enumerate(bo.data.materials) if mm.name == "mat_4"][0]] = M_HOLDER  # EasyEDA logo decal
 
 # LEDs: lens (mat_8) becomes clear epoxy that emits; one material per seat so each can be switched.
 seat_mats = {}
@@ -148,6 +156,14 @@ table.data.materials.append(M_TABLE)
 # Ceiling panel: small-source approx E = P/(pi d^2)  ->  P = E/683 * pi d^2. Offset so it isn't straight down.
 bpy.ops.object.light_add(type="AREA", location=(0.4, -0.3, CEIL_H))
 ceil = bpy.context.object
+
+def place_light(az_deg):
+    # 50 deg up, 70 deg round from the viewer: its mirror image in the cell is well away from the camera.
+    az, el, d = math.radians(az_deg + 70), math.radians(50), CEIL_H / math.sin(math.radians(50))
+    ceil.location = (d * math.cos(el) * math.cos(az), d * math.cos(el) * math.sin(az), CEIL_H)
+    ceil.rotation_euler = (Vector((0, 0, 0)) - ceil.location).to_track_quat("-Z", "Y").to_euler()
+    # E at the board = L*A*cos(incidence)/d^2 = P/(pi d^2) * cos  ->  P
+    ceil.data.energy = (ROOM_LUX * 0.8 / 683) * math.pi * d * d / math.sin(el)
 ceil.data.shape = "RECTANGLE"; ceil.data.size = 1.2; ceil.data.size_y = 0.6
 ceil.data.color = (1.0, 0.93, 0.85)    # warm white
 d2 = 0.4 ** 2 + 0.3 ** 2 + CEIL_H ** 2
@@ -160,25 +176,52 @@ bg = world.node_tree.nodes["Background"]
 bg.inputs["Color"].default_value = (0.9, 0.88, 0.85, 1)
 WORLD_STRENGTH = ROOM_LUX * 0.2 / 683 / math.pi   # ambient fill = 20% of the room light
 
-# --- cameras: eyes of seated players, ~0.6 m away, ~35 deg up ---------------------------------------------------
-def cam(name, az_deg, el_deg, dist=0.6, lens=150):
+# --- cameras: portrait, board +y up the screen, framed so the board fills the width --------------------------------
+bpy.context.view_layer.update()
+BOARD = [Vector((sx * 0.0265, sy * 0.041, 0.0016)) for sx in (-1, 1) for sy in (-1, 1)]
+TALL = [bpy.data.objects[f"SW{i}"].matrix_world.translation + Vector((0, 0, 0.005)) for i in (1, 4, 5, 8)]
+sc.render.resolution_x, sc.render.resolution_y = RES
+
+def cam(name, az_deg, el_deg, dist):
     az, el = math.radians(az_deg), math.radians(el_deg)
     loc = Vector((dist * math.cos(el) * math.cos(az), dist * math.cos(el) * math.sin(az), dist * math.sin(el)))
     c = bpy.data.objects.new(name, bpy.data.cameras.new(name))
     sc.collection.objects.link(c)
     c.location = loc
-    c.rotation_euler = (Vector((0, 0, 0.004)) - loc).to_track_quat("-Z", "Y").to_euler()
-    c.data.lens = lens
-    c.data.sensor_width = 36
+    f = (Vector((0, 0, 0.003)) - loc).normalized()
+    r = f.cross(Vector((0, 1, 0))).normalized()   # screen right
+    u = r.cross(f)                                 # screen up, as close to board +y as the view allows
+    from mathutils import Matrix
+    c.rotation_euler = Matrix((r, u, -f)).transposed().to_euler()
+    c.data.sensor_fit = "AUTO"; c.data.sensor_width = 36; c.data.lens = 100
+    c.data["az"] = az_deg
+    sc.camera = c
+    for _ in range(6):   # fit: board 88% of the width or 80% of the height, centred
+        bpy.context.view_layer.update()
+        pts = [world_to_camera_view(sc, c, p) for p in BOARD + TALL]
+        x0, x1 = min(p.x for p in pts), max(p.x for p in pts)
+        y0, y1 = min(p.y for p in pts), max(p.y for p in pts)
+        k = max((x1 - x0) / 0.88, (y1 - y0) / 0.80)
+        c.data.lens /= k
+        c.data.shift_x += ((x0 + x1) / 2 - 0.5) * RES[0] / max(RES) * k
+        c.data.shift_y += ((y0 + y1) / 2 - 0.5) * RES[1] / max(RES) * k
     return c
 
+SEAT3_AZ, SEAT4_AZ = -12, -40   # where those players sit, seen from the board centre (seats 1-4 are the +x side)
 views = {
-    "side": cam("side", 0, 35, 0.6, 190),          # across the table, from beside seats 1-4 (+x side)
-    "far": cam("far", 180, 25, 0.8, 230),      # from the other side, further away and lower
-    "end": cam("end", -90, 30, 0.6, 160),  # from the short end
-    "corner": cam("corner", -40, 22, 0.8, 220),
-    "top": cam("top", 0, 89.9, 0.6, 140),
+    "over":   cam("over", SEAT3_AZ, 80, 0.55),    # standing at seat 3, leaning over: nearly straight down
+    "stand3": cam("stand3", SEAT3_AZ, 55, 0.70),
+    "sit3":   cam("sit3", SEAT3_AZ, 30, 0.60),
+    "stand4": cam("stand4", SEAT4_AZ, 55, 0.70),
+    "sit4":   cam("sit4", SEAT4_AZ, 30, 0.60),
 }
+
+def meta(c):
+    sc.camera = c; bpy.context.view_layer.update()
+    pr = lambda p: [round(v, 4) for v in (world_to_camera_view(sc, c, p).x, 1 - world_to_camera_view(sc, c, p).y)]
+    sw = {f"seat{i}": pr(bpy.data.objects[f"SW{i}"].matrix_world.translation + Vector((0, 0, 0.005))) for i in range(1, 9)}
+    sw["mode"] = pr(bpy.data.objects["SWMODE"].matrix_world.translation + Vector((0, 0, 0.0019)))
+    return {"board": [pr(p) for p in (BOARD[1], BOARD[3], BOARD[2], BOARD[0])], "switch": sw, "size": list(RES)}
 
 # --- render settings --------------------------------------------------------------------------------------------
 sc.render.engine = "CYCLES"
@@ -193,7 +236,6 @@ sc.cycles.denoiser = "OPTIX"
 sc.cycles.max_bounces = 12
 sc.cycles.blur_glossy = 1.0
 sc.cycles.caustics_reflective = sc.cycles.caustics_refractive = False
-sc.render.resolution_x, sc.render.resolution_y = RES
 sc.render.film_transparent = False
 sc.view_settings.view_transform = "Standard"
 sc.view_settings.exposure = 0
@@ -211,7 +253,12 @@ def set_layer(layer):
 
 vnames = list(views) if VIEWS == "all" else VIEWS.split(",")
 lnames = ["room"] + [f"seat{s}" for s in range(1, 9)] if LAYERS == "all" else LAYERS.split(",")
+allmeta = {}
 for v in vnames:
+    sc.camera = views[v]
+    place_light(views[v].data["az"])
+    allmeta[v] = meta(views[v])
+    json.dump(allmeta[v], open(os.path.join(OUT, f"{v}.json"), "w"))
     sc.camera = views[v]
     for l in lnames:
         set_layer(l)

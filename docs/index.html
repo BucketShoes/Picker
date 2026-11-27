@@ -3,317 +3,323 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<meta name="theme-color" content="#15131c">
+<meta name="theme-color" content="#120e16">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Everyone holds a finger on the screen and one player is picked at random to go first.">
+<meta name="description" content="Everyone holds a button on the picker box and one player is picked at random to go first.">
 <title>First Player Picker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,800&display=swap">
 <style>
-/* One full-screen canvas table: fingers become rings, status floats on top. Single dark look by choice. */
+/* Layout: the first screen is the lit board (path-traced, mixed live); settings sit below it and scroll normally.
+   Only the 2x4 seat grid captures touches; the table around the board, MODE, and everything below scroll. */
 :root {
-  --bg: #15131c;
-  --bg-2: #1e1b28;
+  --bg: #120e16;
+  --panel: #1c1722;
+  --line: #342b3d;
   --fg: #f3efe6;
-  --muted: #9a93a8;
-  --ring: #ffffff;
+  --muted: #a097ab;
+  --led: #ff4a2a;
   --display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
   color-scheme: dark;
 }
-html, body { height: 100%; margin: 0; overflow: hidden; }
+html { background: var(--bg); }
 body {
-  background: radial-gradient(120% 80% at 50% 40%, var(--bg-2), var(--bg));
-  color: var(--fg);
-  font-family: var(--display);
-  touch-action: none;
-  user-select: none;
-  -webkit-user-select: none;
-  -webkit-touch-callout: none;
-  -webkit-tap-highlight-color: transparent;
-  overscroll-behavior: none;
+  margin: 0; background: var(--bg); color: var(--fg); font-family: var(--display);
+  -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none;
 }
-canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+.stage { position: relative; height: 100vh; height: 100svh; overflow: hidden; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#grid { position: absolute; touch-action: none; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); }
+#grid .cell { border: 1px solid rgba(255,255,255,.16); border-radius: 10px; margin: 3px; transition: border-color .2s, background-color .2s; }
+#grid .cell.on { border-color: rgba(255,255,255,.42); background: rgba(255,255,255,.04); }
+#mode {
+  position: absolute; display: grid; place-items: end center; padding-bottom: 4px; box-sizing: border-box;
+  border: 1px dashed rgba(255,255,255,.32); border-radius: 10px; background: rgba(18,14,22,.18);
+  color: rgba(255,255,255,.7); font: 500 10px/1 var(--display); letter-spacing: .16em; text-decoration: none;
+  touch-action: pan-y; z-index: 2;
+}
+#mode:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .status {
-  position: fixed; left: 0; right: 0;
-  text-align: center; pointer-events: none;
-  padding: 0 24px;
-  transition: opacity .25s ease, top .35s ease, transform .35s ease;
+  position: absolute; left: 0; right: 0; text-align: center; pointer-events: none;
+  padding: 0 max(16px, env(safe-area-inset-left, 0px)); font-size: 1.05rem; font-weight: 500;
+  text-shadow: 0 1px 6px rgba(0,0,0,.8); font-variant-numeric: tabular-nums; transition: opacity .25s;
 }
-#intro { top: 50%; transform: translateY(-50%); }
-#intro h1 {
-  font-size: clamp(2.2rem, 11vw, 4rem); font-weight: 800; line-height: 1;
-  margin: 0 0 .6rem; letter-spacing: -0.02em; text-wrap: balance;
-}
-#intro p { margin: 0; color: var(--muted); font-size: 1.05rem; line-height: 1.45; text-wrap: balance; }
-#intro .small { margin-top: 1.4rem; font-size: .78rem; letter-spacing: .08em; text-transform: uppercase; }
-#live {
-  top: calc(env(safe-area-inset-top, 0px) + 20px);
-  font-size: 1.15rem; font-weight: 500; color: var(--fg);
-  font-variant-numeric: tabular-nums;
-}
+#live { top: calc(env(safe-area-inset-top, 0px) + 14px); }
 #live b { font-weight: 800; }
+#hint { bottom: calc(env(safe-area-inset-bottom, 0px) + 10px); font-size: .8rem; color: rgba(255,255,255,.55); letter-spacing: .06em; }
 .off { opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .status { transition: none; } }
+
+.settings {
+  max-width: 640px; margin: 0 auto; display: grid; gap: 22px;
+  padding-block: 28px calc(env(safe-area-inset-bottom, 0px) + 48px);
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+.settings h2 { margin: 0; font-size: 1.5rem; font-weight: 800; letter-spacing: -0.01em; }
+.settings p { margin: 0; color: var(--muted); line-height: 1.5; }
+.group { display: grid; gap: 10px; }
+.label { font-size: .75rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips button, .classic {
+  font: 500 .95rem var(--display); color: var(--fg); background: var(--panel); border: 1px solid var(--line);
+  border-radius: 8px; padding: 9px 13px; cursor: pointer; text-decoration: none;
+}
+.chips button[aria-pressed="true"] { border-color: var(--led); background: #3a1a16; }
+.chips button:focus-visible, .classic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+.chips small { display: block; color: var(--muted); font-size: .72rem; margin-top: 2px; }
+.fine { font-size: .85rem; }
 </style>
 </head>
 <body>
 
-<canvas id="c" aria-label="Touch area"></canvas>
-<div id="intro" class="status">
-  <h1>Who goes first?</h1>
-  <p>Everyone press and hold one finger on the screen.<br>A player is picked 3 seconds after the last finger lands.</p>
-  <p class="small" id="cap"></p>
-</div>
-<div id="live" class="status off"></div>
+<section class="stage" id="stage">
+  <canvas id="cv" aria-label="The picker box"></canvas>
+  <div id="grid" aria-label="Seats: hold one each"></div>
+  <a id="mode" href="classic.html" aria-label="MODE: switch to the classic picker">MODE</a>
+  <div id="live" class="status">Loading the board&hellip;</div>
+  <div id="hint" class="status">Everyone hold a button &middot; scroll down for settings</div>
+</section>
+
+<section class="settings">
+  <h2>Picker box</h2>
+  <p>A render of the club's picker board. Everyone holds a button; 3 seconds after the last change a light runs round the held seats and stops on who goes first. MODE switches to the classic picker, where anyone can tap anywhere.</p>
+
+  <div class="group">
+    <div class="label">Where you are</div>
+    <div class="chips" id="views"></div>
+  </div>
+  <div class="group">
+    <div class="label">Room light</div>
+    <div class="chips" id="lights"></div>
+  </div>
+  <div class="group">
+    <div class="label">LED brightness</div>
+    <div class="chips" id="bins"></div>
+    <p class="fine">The board's LEDs come in brightness bins from 145 to 300 mcd at 20 mA. From the coin cell they run at about 4 mA, about a fifth of that.</p>
+  </div>
+  <div class="group">
+    <a class="classic" href="classic.html">Classic picker (tap anywhere, any number of players)</a>
+  </div>
+  <p class="fine">Path-traced in Blender Cycles. Each seat's light was rendered on its own in the dark, plus one image lit only by the room, and the page adds them in linear light, so every mix is physically right.</p>
+</section>
 
 <script>
 (() => {
-  const HOLD_MS = 3000;     // wait after the last change before picking
-  const MIN_PLAYERS = 2;
-  const R = 46;             // finger ring radius, CSS px
-  const COLORS = ['#ff5d6c', '#ffb627', '#3ddc97', '#4cc9f0', '#b794ff', '#ff7ac6', '#f4ee5a', '#ff8f4a', '#7ee0d2', '#a3e635', '#e2e2e2', '#6c8cff'];
+  const VIEWS = [
+    ["over", "Leaning over"], ["stand3", "Standing, seat 3"], ["sit3", "Sitting, seat 3"],
+    ["stand4", "Standing, seat 4"], ["sit4", "Sitting, seat 4"]
+  ];
+  const LIGHTS = [  // lux at the table
+    [2, "Dark"], [50, "Dim bar"], [150, "Home"], [500, "Office"], [1000, "Bright shop"], [10000, "Overcast, outdoors"], [100000, "Sunlight"]
+  ];
+  const BINS = [[145, "Dimmest bin", "145 mcd"], [210, "Typical", "210 mcd"], [300, "Brightest bin", "300 mcd"]];
+  const RENDER_LUX = 300, RENDER_BIN = 210;   // what the images were rendered at (46 mcd per LED at 4.2 mA)
+  const LAYERS = ["room", "seat1", "seat2", "seat3", "seat4", "seat5", "seat6", "seat7", "seat8"];
+  const GAMMA16 = [0, 1, 2, 3, 4, 6, 8, 10, 13, 16, 20, 25, 31, 38, 47, 63];   // firmware duty table, 0..63
+  // Grid cells, top to bottom: [left seat, right seat]. Seats 1-4 run down the right edge, 5-8 up the left.
+  const ROWS = [[8, 1], [7, 2], [6, 3], [5, 4]];
 
-  const cv = document.getElementById('c');
-  const ctx = cv.getContext('2d');
-  const intro = document.getElementById('intro');
-  const live = document.getElementById('live');
-  const cap = document.getElementById('cap');
-  const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const store = { get(k, d) { try { const v = localStorage.getItem("picker." + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
+                  set(k, v) { try { localStorage.setItem("picker." + k, JSON.stringify(v)); } catch {} } };
+  const opt = { view: store.get("view", "over"), lux: store.get("lux", 500), bin: store.get("bin", 210) };
 
-  const maxTP = navigator.maxTouchPoints || 0;
-  // Browsers often under-report (e.g. 5) while the hardware tracks 10, so treat the number as a floor.
-  cap.textContent = maxTP > 1
-    ? `This device supports ${maxTP} touches` + (maxTP < 10 ? ', but might work with more' : '')
-    : 'Needs a multi-touch screen';
+  const stage = document.getElementById("stage"), cv = document.getElementById("cv");
+  const gridEl = document.getElementById("grid"), modeEl = document.getElementById("mode");
+  const live = document.getElementById("live"), hint = document.getElementById("hint");
+  const gl = cv.getContext("webgl", { antialias: false, premultipliedAlpha: false });
+  if (!gl) { location.replace("classic.html"); return; }
 
-  let W = 0, H = 0;
-  function resize() {
-    const dpr = Math.min(window.devicePixelRatio || 1, 3);
-    W = window.innerWidth; H = window.innerHeight;
+  // ---- WebGL: decode each layer to linear, weight, add, expose, tone map -------------------------------------
+  const vs = `attribute vec2 p; uniform vec4 rect; varying vec2 uv;
+    void main(){ uv = p; vec2 s = rect.xy + p * rect.zw; gl_Position = vec4(s.x * 2. - 1., 1. - s.y * 2., 0., 1.); }`;
+  let fs = `precision highp float; varying vec2 uv; uniform float k[9]; uniform float ex;`;
+  for (let i = 0; i < 9; i++) fs += `uniform sampler2D t${i};`;
+  fs += `vec3 dec(vec3 y){ vec3 r = pow(y, vec3(2.2)); return r / max(vec3(1.) - r, vec3(.004)); }
+    void main(){ vec3 a = vec3(0.);`;
+  for (let i = 0; i < 9; i++) fs += `if (k[${i}] > 0.) a += k[${i}] * dec(texture2D(t${i}, uv).rgb);`;
+  fs += `a *= ex; a = a / (1. + a / 4.) * 1.25; a = clamp(a, 0., 1.);
+    vec2 e = min(uv, 1. - uv); float v = smoothstep(0., .05, min(e.x * 2., e.y));   // fade out at the image edge
+    a *= v;
+    gl_FragColor = vec4(mix(12.92 * a, 1.055 * pow(a, vec3(1. / 2.4)) - .055, step(.0031308, a)), 1.); }`;
+  const sh = (t, s) => { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); if (!gl.getShaderParameter(o, gl.COMPILE_STATUS)) console.error(gl.getShaderInfoLog(o)); return o; };
+  const prog = gl.createProgram();
+  gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs));
+  gl.linkProgram(prog); gl.useProgram(prog);
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer());
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+  const aP = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0);
+  const uK = gl.getUniformLocation(prog, "k"), uEx = gl.getUniformLocation(prog, "ex"), uRect = gl.getUniformLocation(prog, "rect");
+  for (let i = 0; i < 9; i++) gl.uniform1i(gl.getUniformLocation(prog, "t" + i), i);
+
+  const cache = {};
+  function loadView(v) {
+    if (cache[v]) return cache[v];
+    const img = l => new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = () => rej(new Error(l)); im.src = `board/${v}_${l}.webp`; });
+    cache[v] = Promise.all([fetch(`board/${v}.json`).then(r => { if (!r.ok) throw new Error("meta"); return r.json(); }), ...LAYERS.map(img)])
+      .then(([meta, ...ims]) => ({ meta, tex: ims.map(im => {
+        const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+        gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+        gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+        return t; }) }));
+    cache[v].catch(() => delete cache[v]);
+    return cache[v];
+  }
+
+  // ---- layout: fit the board's bounding box into the stage, leaving table above and below to scroll on --------
+  let cur = null, imgRect = [0, 0, 1, 1], W = 0, H = 0;
+  const cells = {};   // seat -> element
+  ROWS.flat().forEach(s => { const d = document.createElement("div"); d.className = "cell"; d.dataset.seat = s; cells[s] = d; });
+  ROWS.forEach(([l, r]) => gridEl.append(cells[l], cells[r]));
+  let gridBox = { x: 0, y: 0, w: 1, h: 1 }, modeBox = { x: 0, y: 0, w: 0, h: 0 };
+
+  function layout() {
+    const dpr = Math.min(devicePixelRatio || 1, 2);
+    W = stage.clientWidth; H = stage.clientHeight;
     cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr);
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    if (!cur) return;
+    const [iw, ih] = cur.meta.size, q = cur.meta.board;
+    const bx0 = Math.min(...q.map(p => p[0])) * iw, bx1 = Math.max(...q.map(p => p[0])) * iw;
+    const by0 = Math.min(...q.map(p => p[1])) * ih, by1 = Math.max(...q.map(p => p[1])) * ih;
+    // At least ~7% of the height stays table (top and bottom) so there's always somewhere to scroll from.
+    const s = Math.min(W * 0.96 / (bx1 - bx0), H * 0.86 / (by1 - by0));
+    const ox = W / 2 - (bx0 + bx1) / 2 * s, oy = H / 2 - (by0 + by1) / 2 * s;
+    imgRect = [ox / W, oy / H, iw * s / W, ih * s / H];
+    gridBox = { x: ox + bx0 * s, y: oy + by0 * s, w: (bx1 - bx0) * s, h: (by1 - by0) * s };
+    Object.assign(gridEl.style, { left: gridBox.x + "px", top: gridBox.y + "px", width: gridBox.w + "px", height: gridBox.h + "px" });
+    const m = cur.meta.switch.mode, side = gridBox.w * 0.2;
+    modeBox = { x: ox + m[0] * iw * s - side / 2, y: oy + m[1] * ih * s - side * 0.55, w: side, h: side * 0.95 };
+    Object.assign(modeEl.style, { left: modeBox.x + "px", top: modeBox.y + "px", width: modeBox.w + "px", height: modeBox.h + "px" });
+    modeEl.style.color = opt.view === "over" ? "transparent" : "";   // the silk already says MODE from overhead
+    draw();
   }
-  addEventListener('resize', resize);
-  resize();
+  addEventListener("resize", layout);
 
-  // id -> { x, y, color, born, gone }
-  const fingers = new Map();
-  let state = 'idle';        // idle | waiting | picking | done
-  let lastChange = 0;
-  let candidates = [];       // finger objects frozen at pick time
-  let winner = null;
-  let schedule = [];         // [{t, idx}] roulette highlight steps
-  let pickStart = 0, doneAt = 0, allLiftedAt = 0;
-
-  const now = () => performance.now();
-  const liveFingers = () => [...fingers.values()].filter(f => !f.gone);
-
-  function freeColor() {
-    const used = new Set(liveFingers().map(f => f.color));
-    const free = COLORS.filter(c => !used.has(c));
-    const pool = free.length ? free : COLORS;
-    return pool[Math.floor(Math.random() * pool.length)];
+  // ---- LEDs ------------------------------------------------------------------------------------------------------
+  const led = new Array(9).fill(0);   // duty 0..63 per seat (index 1..8)
+  function draw() {
+    if (!cur) return;
+    gl.viewport(0, 0, cv.width, cv.height);
+    gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
+    for (let i = 0; i < 9; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, cur.tex[i]); }
+    const ledScale = opt.bin / RENDER_BIN;
+    gl.uniform1fv(uK, new Float32Array([opt.lux / RENDER_LUX, ...led.slice(1).map(d => d / 63 * ledScale)]));
+    // Eyes adapt: the room always looks about normal; the LEDs look brighter in the dark and fade out in sunlight.
+    gl.uniform1f(uEx, RENDER_LUX / Math.max(opt.lux, 15));
+    gl.uniform4fv(uRect, new Float32Array(imgRect));
+    gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  function pos(e) { const r = cv.getBoundingClientRect(); return { x: e.clientX - r.left, y: e.clientY - r.top }; }
-
-  function onDown(e) {
-    e.preventDefault();
-    if (state === 'picking' || state === 'done') return;   // round is locked
-    const p = pos(e);
-    fingers.set(e.pointerId, { x: p.x, y: p.y, color: freeColor(), born: now(), gone: 0 });
-    state = 'waiting';
-    lastChange = now();
+  // ---- seats held: one pointer -> the cell it is in -------------------------------------------------------------
+  const ptr = new Map();   // pointerId -> seat
+  function seatAt(x, y) {
+    const r = gridEl.getBoundingClientRect();
+    const c = Math.floor((x - r.left) / r.width * 2), row = Math.floor((y - r.top) / r.height * 4);
+    if (c < 0 || c > 1 || row < 0 || row > 3) return 0;
+    return ROWS[row][c];
+  }
+  function heldSet() { return new Set([...ptr.values()].filter(Boolean)); }
+  let lastHeldKey = "", since = performance.now();
+  function changed() {
+    const k = [...heldSet()].sort().join(",");
+    if (k !== lastHeldKey) { lastHeldKey = k; since = performance.now(); }
+    for (const s in cells) cells[s].classList.toggle("on", heldSet().has(+s));
     requestWake();
   }
-  function onMove(e) {
-    const f = fingers.get(e.pointerId);
-    if (!f || f.gone) return;
-    const p = pos(e); f.x = p.x; f.y = p.y;
-  }
-  function onUp(e) {
-    const f = fingers.get(e.pointerId);
-    if (!f || f.gone) return;
-    f.gone = now();
-    if (state === 'waiting') lastChange = f.gone;            // someone let go: restart the wait
-  }
+  gridEl.addEventListener("pointerdown", e => { e.preventDefault(); ptr.set(e.pointerId, seatAt(e.clientX, e.clientY)); changed(); });
+  addEventListener("pointermove", e => { if (!ptr.has(e.pointerId)) return; const s = seatAt(e.clientX, e.clientY); if (s !== ptr.get(e.pointerId)) { ptr.set(e.pointerId, s); changed(); } });
+  const up = e => { if (ptr.delete(e.pointerId)) changed(); };
+  addEventListener("pointerup", up); addEventListener("pointercancel", up);
+  for (const ev of ["touchstart", "touchmove"]) gridEl.addEventListener(ev, e => e.preventDefault(), { passive: false });
+  gridEl.addEventListener("contextmenu", e => e.preventDefault());
 
-  cv.addEventListener('pointerdown', onDown);
-  addEventListener('pointermove', onMove);
-  addEventListener('pointerup', onUp);
-  addEventListener('pointercancel', onUp);
-  // Stop the browser from scrolling, zooming or opening menus while fingers are down.
-  const block = e => e.preventDefault();
-  document.addEventListener('touchstart', block, { passive: false });
-  document.addEventListener('touchmove', block, { passive: false });
-  document.addEventListener('contextmenu', block);
-  document.addEventListener('gesturestart', block);
-
-  function randInt(n) {
-    try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; }
-    catch { return Math.floor(Math.random() * n); }
-  }
-
-  function startPick() {
-    const list = liveFingers();
-    // Order players around the table so the roulette travels in a circle.
-    const cx = list.reduce((s, f) => s + f.x, 0) / list.length;
-    const cy = list.reduce((s, f) => s + f.y, 0) / list.length;
-    candidates = list.sort((a, b) => Math.atan2(a.y - cy, a.x - cx) - Math.atan2(b.y - cy, b.x - cx));
-    const wi = randInt(candidates.length);
-    winner = candidates[wi];
-    pickStart = now();
-    schedule = [];
-    if (!reduceMotion) {
-      // Steps slow down as they go, and the final step lands on the winner.
-      const times = []; let t = 0, gap = 55;
-      while (t < 1500) { times.push(t); t += gap; gap *= 1.16; }
-      const k = times.length, n = candidates.length;
-      times.forEach((tt, i) => schedule.push({ t: tt, idx: (((wi - (k - 1 - i)) % n) + n) % n }));
-    }
-    const total = schedule.length ? schedule[schedule.length - 1].t + 260 : 0;
-    state = 'picking';
-    doneAt = pickStart + total;
-  }
-
-  function finish() {
-    state = 'done';
-    doneAt = now();
-    allLiftedAt = 0;
-    try { navigator.vibrate && navigator.vibrate([40, 60, 120]); } catch {}
-  }
-
-  function reset() {
-    fingers.clear(); candidates = []; winner = null; schedule = [];
-    state = 'idle';
-  }
-
-  // Wake lock keeps the screen on while people hold; optional.
   let wakeLock = null;
   async function requestWake() {
-    if (wakeLock || !('wakeLock' in navigator)) return;
-    try { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } catch {}
+    if (wakeLock || !("wakeLock" in navigator)) return;
+    try { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } catch {}
   }
+  function randInt(n) { try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } catch { return Math.floor(Math.random() * n); } }
 
-  const easeOutBack = t => { const c = 1.7; return 1 + (c + 1) * Math.pow(t - 1, 3) + c * Math.pow(t - 1, 2); };
-  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
-  const easeOut = t => 1 - Math.pow(1 - t, 3);
+  // ---- the picker, as the firmware does it (hardware/firmware/src/picker.cpp) -----------------------------------
+  const HOLD_MS = 3000, SHOW_MIN_MS = 10000, SHOW_MAX_MS = 60000;
+  let state = "wait", cand = [], wi = 0, times = [], t0 = 0, mustRelease = false;
+  function setLive(html) { if (live.innerHTML !== html) live.innerHTML = html; live.classList.toggle("off", !html); }
 
-  function hexA(hex, a) {
-    const n = parseInt(hex.slice(1), 16);
-    return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`;
-  }
-
-  function drawFinger(f, t, opts) {
-    const { scale = 1, alpha = 1, glow = 0, progress = -1, label = '' } = opts;
-    const pop = reduceMotion ? 1 : easeOutBack(clamp((t - f.born) / 260, 0, 1));
-    const breathe = 1 + Math.sin((t - f.born) / 260) * 0.035;
-    const r = R * scale * pop * breathe;
-    ctx.save();
-    ctx.globalAlpha = alpha;
-    if (glow > 0) { ctx.shadowColor = f.color; ctx.shadowBlur = 40 * glow; }
-    ctx.beginPath(); ctx.arc(f.x, f.y, r, 0, Math.PI * 2);
-    ctx.fillStyle = hexA(f.color, 0.28 + glow * 0.3); ctx.fill();
-    ctx.lineWidth = 7; ctx.strokeStyle = f.color; ctx.stroke();
-    ctx.shadowBlur = 0;
-    // Landing ripple so each new finger visibly registers.
-    const age = t - f.born;
-    if (!reduceMotion && age < 600) {
-      const k = age / 600;
-      ctx.beginPath(); ctx.arc(f.x, f.y, r + 10 + k * 50, 0, Math.PI * 2);
-      ctx.lineWidth = 3 * (1 - k); ctx.strokeStyle = hexA(f.color, 1 - k); ctx.stroke();
-    }
-    if (progress >= 0) {
-      ctx.beginPath(); ctx.arc(f.x, f.y, r + 15, 0, Math.PI * 2);
-      ctx.lineWidth = 4; ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.stroke();
-      ctx.beginPath(); ctx.arc(f.x, f.y, r + 15, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * progress);
-      ctx.lineCap = 'round'; ctx.strokeStyle = '#ffffff'; ctx.stroke();
-    }
-    if (label) {
-      ctx.font = '800 22px ' + getComputedStyle(document.body).fontFamily;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillStyle = '#ffffff';
-      const ly = f.y - r - 22 < 30 ? f.y + r + 44 : f.y - r - 18;   // flip below if too close to the top
-      ctx.fillText(label, f.x, ly);
-    }
-    ctx.restore();
-  }
-
-  function setStatus(introOn, text) {
-    intro.classList.toggle('off', !introOn);
-    live.classList.toggle('off', !text);
-    if (text && live.innerHTML !== text) live.innerHTML = text;
-  }
-
-  function frame() {
-    const t = now();
-    ctx.clearRect(0, 0, W, H);
-
-    if (state === 'waiting') {
-      const lv = liveFingers();
-      // Drop faded-out fingers.
-      for (const [id, f] of fingers) if (f.gone && t - f.gone > 320) fingers.delete(id);
-      if (lv.length === 0 && fingers.size === 0) { state = 'idle'; }
-      const ready = lv.length >= MIN_PLAYERS;
-      const progress = ready ? clamp((t - lastChange) / HOLD_MS, 0, 1) : -1;
-      for (const f of fingers.values()) {
-        if (f.gone) {
-          const k = clamp((t - f.gone) / 320, 0, 1);
-          drawFinger(f, t, { scale: 1 - 0.4 * k, alpha: 1 - k });
-        } else drawFinger(f, t, { progress });
+  function tick(now) {
+    led.fill(0);
+    const held = heldSet(), n = held.size;
+    if (state === "wait") {
+      if (mustRelease && n === 0) mustRelease = false;
+      if (mustRelease) { setLive("Let go to start a new round"); }
+      else {
+        let lvl;
+        if (n < 2) lvl = GAMMA16[5];
+        else {   // breathe, faster as the pick gets near: period 900 ms down to 300 ms, levels 4..11
+          const e = Math.min(now - since, HOLD_MS), period = 900 - e / 5;
+          const ph = Math.floor((now % period) * 32 / period), tri = ph < 16 ? ph : 31 - ph;
+          lvl = GAMMA16[4 + (tri >> 1)];
+        }
+        held.forEach(s => led[s] = lvl);
+        const secs = Math.max(0, Math.ceil((HOLD_MS - (now - since)) / 1000));
+        setLive(n >= 2 ? `<b>${n}</b> players &middot; keep holding &middot; ${secs}` : n === 1 ? "Waiting for more players&hellip;" : "");
+        if (n >= 2 && now - since >= HOLD_MS) {
+          cand = [...held].sort((a, b) => a - b);   // seat order is already clockwise
+          wi = randInt(cand.length);
+          times = []; for (let t = 0, gap = 55; t < 1500; t += gap, gap *= 1.16) times.push(t);
+          t0 = now; state = "spin";
+        }
       }
-      const secs = Math.max(0, Math.ceil((HOLD_MS - (t - lastChange)) / 1000));
-      setStatus(false, ready
-        ? `<b>${lv.length}</b> players &middot; keep holding &middot; ${secs}`
-        : (lv.length === 1 ? 'Waiting for more players&hellip;' : ''));
-      if (ready && progress >= 1) startPick();
+    } else if (state === "spin") {
+      const e = now - t0, k = times.length, m = cand.length;
+      let i = -1; for (let j = 0; j < k; j++) if (e >= times[j]) i = j;
+      const idx = (((wi - (k - 1 - i)) % m) + m) % m;
+      cand.forEach((s, j) => led[s] = j === idx ? GAMMA16[13] : GAMMA16[3]);
+      setLive("Choosing&hellip;");
+      if (e >= times[k - 1] + 260) { t0 = now; state = "show"; try { navigator.vibrate && navigator.vibrate([40, 60, 120]); } catch {} }
+    } else if (state === "show") {
+      const e = now - t0, w = cand[wi];
+      const hi = e < 2000 ? Math.floor(e / 125) % 2 === 0 : Math.floor(e / 500) % 2 === 0;
+      led[w] = hi ? GAMMA16[15] : GAMMA16[4];
+      setLive(`Seat <b>${w}</b> goes first`);
+      if ((e >= SHOW_MIN_MS && n === 0) || e >= SHOW_MAX_MS) { state = "wait"; mustRelease = n > 0; since = now; }
     }
-
-    if (state === 'picking') {
-      let idx = -1;
-      for (const s of schedule) if (t - pickStart >= s.t) idx = s.idx;
-      candidates.forEach((f, i) => {
-        const on = i === idx;
-        drawFinger(f, t, { scale: on ? 1.25 : 0.9, alpha: on ? 1 : 0.35, glow: on ? 1 : 0 });
-      });
-      setStatus(false, 'Choosing&hellip;');
-      if (t >= doneAt) finish();
-    }
-
-    if (state === 'done') {
-      const k = easeOut(clamp((t - doneAt) / 700, 0, 1));
-      // Wash the table in the winner's color.
-      const reach = Math.hypot(W, H);
-      const g = ctx.createRadialGradient(winner.x, winner.y, 0, winner.x, winner.y, reach * (0.25 + 0.75 * k));
-      g.addColorStop(0, hexA(winner.color, 0.45 * k));
-      g.addColorStop(1, hexA(winner.color, 0));
-      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      if (!reduceMotion) {
-        const pulse = ((t - doneAt) % 1400) / 1400;
-        ctx.beginPath(); ctx.arc(winner.x, winner.y, R * 1.6 + pulse * 120, 0, Math.PI * 2);
-        ctx.lineWidth = 4 * (1 - pulse); ctx.strokeStyle = hexA(winner.color, 1 - pulse); ctx.stroke();
-      }
-      for (const f of candidates) {
-        if (f === winner) continue;
-        drawFinger(f, t, { scale: 0.9 - 0.3 * k, alpha: 0.35 - 0.25 * k });
-      }
-      drawFinger(winner, t, { scale: 1.25 + 0.35 * k, glow: 1, label: 'FIRST' });
-
-      const lv = liveFingers().length;
-      setStatus(false, lv ? 'Lift all fingers to play again' : 'Starting over&hellip;');
-      if (!lv) {
-        if (!allLiftedAt) allLiftedAt = t;
-        if (t - allLiftedAt > 1400 && t - doneAt > 1500) reset();
-      } else allLiftedAt = 0;
-    }
-
-    if (state === 'idle') setStatus(true, '');
-    requestAnimationFrame(frame);
+    hint.classList.toggle("off", n > 0 || state !== "wait");
+    draw();
+    requestAnimationFrame(tick);
   }
-  requestAnimationFrame(frame);
+
+  // ---- settings ---------------------------------------------------------------------------------------------------
+  function chips(id, items, key, label) {
+    const box = document.getElementById(id);
+    const btns = items.map(it => {
+      const b = document.createElement("button"); b.type = "button";
+      b.innerHTML = label(it);
+      b.onclick = () => { opt[key] = it[0]; store.set(key, it[0]); sync(); if (key === "view") setView(it[0]); else draw(); };
+      box.append(b); return [it[0], b];
+    });
+    const sync = () => btns.forEach(([v, b]) => b.setAttribute("aria-pressed", v === opt[key] ? "true" : "false"));
+    sync();
+  }
+  chips("views", VIEWS, "view", ([, l]) => l);
+  chips("lights", LIGHTS, "lux", ([lux, l]) => `${l}<small>${lux.toLocaleString("en")} lux</small>`);
+  chips("bins", BINS, "bin", ([, l, d]) => `${l}<small>${d}</small>`);
+
+  let firstLoad = true;
+  async function setView(v) {
+    try {
+      const r = await loadView(v);
+      if (opt.view !== v) return;
+      cur = r; layout();
+      if (firstLoad) { firstLoad = false; setLive(""); requestAnimationFrame(tick); }
+    } catch (e) {
+      if (firstLoad) location.replace("classic.html");   // board images missing: fall back to the classic picker
+      else setLive("Couldn't load that view");
+    }
+  }
+  if (!VIEWS.some(([v]) => v === opt.view)) opt.view = "over";
+  layout(); setView(opt.view);
 })();
 </script>
 </body>
