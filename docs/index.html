@@ -42,7 +42,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   color: transparent; font: 500 10px/1 var(--display); letter-spacing: .16em; text-decoration: none; cursor: pointer;
   touch-action: pan-y; z-index: 2;
 }
-#aux { pointer-events: none; cursor: default; }
+#aux { cursor: default; }
 #mode:focus-visible, #room:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .status {
   position: absolute; left: 0; right: 0; text-align: center; pointer-events: none;
@@ -109,7 +109,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   ];
   const RENDER_LUX = 300, RENDER_MCD = 46;   // what the images were rendered at
   const BOARD_MCD = 34;   // the board as designed: 270 ohm, typical bin, fresh cell (about 3.2 mA per LED)
-  const LAYERS = ["room", "seat1", "seat2", "seat3", "seat4", "seat5", "seat6", "seat7", "seat8"];
+  const LAYERS = ["room", "seat1", "seat2", "seat3", "seat4", "seat5", "seat6", "seat7", "seat8", "led9", "led0"];
+  const NL = LAYERS.length;
   const GAMMA16 = [0, 1, 2, 3, 4, 6, 8, 10, 13, 16, 20, 25, 31, 38, 47, 63];   // firmware duty table, 0..63
   // Grid cells, top to bottom: [left seat, right seat]. Seats 1-4 run down the right edge, 5-8 up the left.
   const ROWS = [[8, 1], [7, 2], [6, 3], [5, 4]];
@@ -127,11 +128,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   // ---- WebGL: decode each layer to linear, weight, add, expose, tone map -------------------------------------
   const vs = `attribute vec2 p; uniform vec4 rect; varying vec2 uv;
     void main(){ uv = p; vec2 s = rect.xy + p * rect.zw; gl_Position = vec4(s.x * 2. - 1., 1. - s.y * 2., 0., 1.); }`;
-  let fs = `precision highp float; varying vec2 uv; uniform float k[9]; uniform float ex;`;
-  for (let i = 0; i < 9; i++) fs += `uniform sampler2D t${i};`;
+  let fs = `precision highp float; varying vec2 uv; uniform float k[${NL}]; uniform float ex;`;
+  for (let i = 0; i < NL; i++) fs += `uniform sampler2D t${i};`;
   fs += `vec3 dec(vec3 y){ vec3 r = pow(y, vec3(2.2)); return r / max(vec3(1.) - r, vec3(.004)); }
     void main(){ vec3 a = vec3(0.);`;
-  for (let i = 0; i < 9; i++) fs += `if (k[${i}] > 0.) a += k[${i}] * dec(texture2D(t${i}, uv).rgb);`;
+  for (let i = 0; i < NL; i++) fs += `if (k[${i}] > 0.) a += k[${i}] * dec(texture2D(t${i}, uv).rgb);`;
   fs += `a *= ex; a = a / (1. + a / 4.) * 1.25; a = clamp(a, 0., 1.);
     vec2 e = min(uv, 1. - uv); float v = smoothstep(0., .05, min(e.x * 2., e.y));   // fade out at the image edge
     a *= v;
@@ -144,7 +145,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
   const aP = gl.getAttribLocation(prog, "p"); gl.enableVertexAttribArray(aP); gl.vertexAttribPointer(aP, 2, gl.FLOAT, false, 0, 0);
   const uK = gl.getUniformLocation(prog, "k"), uEx = gl.getUniformLocation(prog, "ex"), uRect = gl.getUniformLocation(prog, "rect");
-  for (let i = 0; i < 9; i++) gl.uniform1i(gl.getUniformLocation(prog, "t" + i), i);
+  for (let i = 0; i < NL; i++) gl.uniform1i(gl.getUniformLocation(prog, "t" + i), i);
 
   const cache = {};
   function loadView(v) {
@@ -196,10 +197,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     return d + "Z";
   }
   // A left-column cell (inner edge on the right, at x1), with an optional bite out of that inner edge.
+  // A bite that runs past the cell's top or bottom takes that corner off entirely (no edge drawn across it).
   function cellPoints(x0, y0, x1, y1, bite) {
     if (!bite || bite.x0 >= x1 || bite.y1 <= y0 || bite.y0 >= y1) return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
-    const top = Math.max(bite.y0, y0), bot = Math.min(bite.y1, y1), nx = bite.x0;
-    return [[x0, y0], [x1, y0], [x1, top], [nx, top], [nx, bot], [x1, bot], [x1, y1], [x0, y1]];
+    const top = Math.max(bite.y0, y0), bot = Math.min(bite.y1, y1), nx = bite.x0, pts = [[x0, y0]];
+    if (top > y0) pts.push([x1, y0], [x1, top]);
+    pts.push([nx, top], [nx, bot]);
+    if (bot < y1) pts.push([x1, bot], [x1, y1]);
+    pts.push([x0, y1]);
+    return pts;
   }
   function drawCells() {
     const { w, h } = gridBox, g = 3;
@@ -255,12 +261,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   addEventListener("resize", layout);
 
   // ---- LEDs ------------------------------------------------------------------------------------------------------
-  const led = new Array(9).fill(0);   // duty 0..63 per seat (index 1..8)
+  const led = new Array(NL).fill(0);   // duty 0..63: seats at index 1..8, the 9 and 0 digit LEDs at 9 and 10
+  const digits = new Set();            // digit LEDs lit while AUX (9) or MODE (0) is pressed
   function draw() {
     if (!cur) return;
     gl.viewport(0, 0, cv.width, cv.height);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    for (let i = 0; i < 9; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, cur.tex[i]); }
+    for (let i = 0; i < NL; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, cur.tex[i]); }
     const ledScale = BOARD_MCD / RENDER_MCD;
     gl.uniform1fv(uK, new Float32Array([opt.lux / RENDER_LUX, ...led.slice(1).map(d => d / 63 * ledScale)]));
     // Eyes adapt: the room always looks about normal; the LEDs look brighter in the dark and fade out in sunlight.
@@ -293,6 +300,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   addEventListener("pointerup", up); addEventListener("pointercancel", up);
   for (const ev of ["touchstart", "touchmove"]) gridEl.addEventListener(ev, e => e.preventDefault(), { passive: false });
   gridEl.addEventListener("contextmenu", e => e.preventDefault());
+  // AUX and MODE light their digit LED while pressed; MODE's link then opens the classic picker on release.
+  for (const [el, d] of [[auxEl, 9], [modeEl, 0]]) {
+    el.addEventListener("pointerdown", () => digits.add(d));
+    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, () => digits.delete(d));
+    el.addEventListener("contextmenu", e => e.preventDefault());
+  }
+  addEventListener("pageshow", () => digits.clear());   // back from the classic page with MODE still lit
 
   let wakeLock = null;
   async function requestWake() {
@@ -308,6 +322,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
   function tick(now) {
     led.fill(0);
+    led[9] = digits.has(9) ? 63 : 0; led[10] = digits.has(0) ? 63 : 0;
     const held = heldSet(), n = held.size;
     if (state === "wait") {
       if (mustRelease && n === 0) mustRelease = false;
