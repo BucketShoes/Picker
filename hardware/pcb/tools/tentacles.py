@@ -11,16 +11,18 @@ Elements of each tentacle (the art's frame cuts them; those ends go to the board
   body     the dark purple, minus the sucker pads
   pads     the dark dot inside each sucker ring
   rings    the light sucker rings (light shapes fully enclosed by dark)
-  lines    the light lines inside the tentacle's silhouette that reach its edge: the ridge between the top and the
-           underside, and stripes (each a single shape, so as a silk line it stays one line)
-  outline  a band just inside the silhouette (the tentacle with its lines closed up and holes filled)
+  stripes  the fine light dashes along the bare arms: small enclosed light shapes with no pad, well away from any
+           padded sucker, extended along their fainter part and widened to ~0.3 mm (the pour's minimum is 0.25)
+  ridge    light lines inside the silhouette: the ridge between the top and the underside (one shape each)
+  edge     light lines that are really where an arm passes in front of itself (OUTLINE_PIECES): part of the outline
+  outline_silk, ridge_silk   SILK-wide silk options: a band inside the silhouette plus the edge pieces' centre lines;
+           the ridge pieces' centre lines
 
-On the board (default): body and pads as plain copper polygons on B.Cu (no net, drawn as they are, no pour rules),
-under full mask; rings and lines are the gaps between them. The copper keeps CLEAR from every via, back track and
-through-hole pad (traces cross the art through small gaps) and EDGE from the board edge. The GND pour is kept out of the silhouette grown by HALO
-(a rule area), so the copper art sits in a thin dark border. Every element is also on a spare layer that isn't made
-(User.1 body, User.2 rings, User.3 pads, User.4 lines, B.Fab outline), to move onto B.Silkscreen / B.Mask / B.Cu.
-All in groups named "Tentacle <corner> <element> <layer>"; re-running replaces them.
+On the board: the art is cut out of the GND pour (rule areas over the dark: body and pads), so the dark parts are bare
+board under the mask and the rings, stripes and ridge are pour copper (the bottom pour keeps islands). No copper of its
+own, so it never clashes with tracks or vias. Spares, on layers that aren't made, to move onto B.Mask / B.Silkscreen:
+User.1 body, User.2 rings (on B.Mask: HASL rings), User.3 pads, User.4 stripes, Eco1.User ridge_silk,
+Eco2.User outline_silk. All in groups named "Tentacle <corner> <element> <layer>"; re-running replaces them.
 """
 import os
 import sys
@@ -37,10 +39,11 @@ OX = OY = 100.0                    # board origin in KiCad (mm)
 W, H = 53.0, 82.0
 RADIUS = 3.0                       # board corner radius (mm)
 UP = 4                             # work at 4x the art's resolution
-HALO = 0.4                         # mm of bare board (no pour) round the silhouette
-CLEAR = 0.25                       # mm the art's copper keeps from vias, back tracks and through-hole pads
-EDGE = 0.6                         # mm the art's copper keeps from the board edge
-LINE = 0.18                        # outline band (mm)
+SILK = 0.16                        # mm: silk line width for the outline and ridge options (JLC minimum ~0.15)
+STRIPE = 0.10                      # mm each side the stripes are widened by (art ~0.07 wide -> ~0.3, over the pour's 0.25 min)
+STRIPE_AWAY = 3.0                  # mm: a stripe is at least this far from any sucker with a pad (small suckers aren't)
+STRIPE_AREA = 0.12                 # mm2: an enclosed light shape smaller than this, with no pad, is a stripe
+MARK = 0.7                         # sharp darkness below this, well inside the dark = a light mark (stripe)
 CLOSE = 3                          # art px: lines narrower than ~2x this are closed up for the silhouette
 SIMPLIFY = 0.35                    # work px (~6 um): contour simplification tolerance
 MIN_LOOP = 0.02                    # mm2: drop loops (islands, holes) smaller than this: JPEG specks
@@ -50,6 +53,9 @@ mm = pcbnew.FromMM
 # corner (as seen from behind) -> art crop (u0, u1, v0, v1): each holds one tentacle
 PIECES = {"top-left": (FL, 420, FT, 420), "top-right": (690, FR, FT, 420),
           "bottom-left": (FL, 420, 690, FB), "bottom-right": (690, FR, 760, FB)}
+# light lines inside the silhouette that are really where the arm passes in front of itself, not ridge: they join the
+# outline. Given as board-mm points (from the board origin) lying on the piece.
+OUTLINE_PIECES = {"bottom-left": [(38.89, 72.57), (37.49, 78.08)]}
 
 
 def to_board(corner, u, v):
@@ -60,14 +66,14 @@ def to_board(corner, u, v):
 
 
 # ---- raster stage: a smooth darkness field and the element masks, at UP x the art's resolution --------------------
-def darkness(u0, u1, v0, v1):
+def darkness(u0, u1, v0, v1, blur=0.8):
     a = np.asarray(Image.open(ART).convert("RGB").crop((u0, v0, u1, v1))).astype(float)
     d = LIGHT - DARK
     t = ((a - DARK) @ d) / (d @ d)                          # 0 = tentacle purple, 1 = background purple
     perp = np.linalg.norm(a - DARK - t[..., None] * d, axis=2)
     # black frame/outline (and its anti-aliased edge, which lies beyond the tentacle purple) and white: not tentacle
     t = np.where((perp > 60) | (t < -0.25), 1.0, np.clip(t, 0, 1))
-    im = Image.fromarray(((1 - t) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(0.8))
+    im = Image.fromarray(((1 - t) * 255).astype(np.uint8)).filter(ImageFilter.GaussianBlur(blur))
     im = im.resize((im.width * UP, im.height * UP), Image.BICUBIC)
     return np.asarray(im).astype(float) / 255.0             # 1 = dark (tentacle)
 
@@ -103,57 +109,86 @@ def grow(m, n):
     return a > 5 if n > 0 else a > 250
 
 
-def obstacles(b):
-    """Copper the art must stay clear of on B.Cu: every via, B.Cu track and through-hole pad, as (x0, y0, x1, y1, r) in
-    board mm from the board origin (a via or pad is a zero-length segment)."""
-    T = pcbnew.ToMM; out = []
-    for t in b.GetTracks():
-        if t.GetClass() == "PCB_VIA":
-            p = t.GetPosition(); out.append((T(p.x) - OX, T(p.y) - OY) * 2 + (T(t.GetWidth(pcbnew.F_Cu)) / 2,))
-        elif t.GetLayer() == pcbnew.B_Cu:
-            s, e = t.GetStart(), t.GetEnd()
-            out.append((T(s.x) - OX, T(s.y) - OY, T(e.x) - OX, T(e.y) - OY, T(t.GetWidth()) / 2))
-    for pad in b.GetPads():
-        if pad.IsOnLayer(pcbnew.B_Cu):
-            p, sz = pad.GetPosition(), pad.GetSize(pcbnew.B_Cu)
-            out.append((T(p.x) - OX, T(p.y) - OY) * 2 + (max(T(sz.x), T(sz.y)) / 2,))
+def components(m):
+    """Connected pieces of a mask (4-connected), each as its own mask."""
+    a = np.where(m, 255, 0).astype(np.uint8); out = []
+    ys, xs = np.nonzero(a == 255)
+    while ys.size:
+        # (a copy: flood fill silently does nothing on an image made straight from a numpy array)
+        p = Image.fromarray(a).copy(); ImageDraw.floodfill(p, (int(xs[0]), int(ys[0])), 128); b = np.asarray(p)
+        out.append(b == 128); a = np.where(b == 128, 0, b).astype(np.uint8); ys, xs = np.nonzero(a == 255)
     return out
 
 
-def clear_of(corner, u0, v0, shape, obs):
-    """Boolean array: True where the art's copper may go (CLEAR mm or more from every obstacle)."""
-    jj, ii = np.mgrid[0:shape[0], 0:shape[1]]
-    x, y = to_board(corner, u0 + (ii + 0.5) / UP, v0 + (jj + 0.5) / UP)
-    x, y = x - OX, y - OY
-    ok = np.ones(shape, bool)
-    for x0, y0, x1, y1, r in obs:
-        R = r + CLEAR
-        if max(x0, x1) + R < x.min() or min(x0, x1) - R > x.max() or max(y0, y1) + R < y.min() or min(y0, y1) - R > y.max():
-            continue
-        dx, dy = x1 - x0, y1 - y0; L2 = dx * dx + dy * dy
-        tt = np.clip(((x - x0) * dx + (y - y0) * dy) / L2, 0, 1) if L2 else 0
-        ok &= np.hypot(x - (x0 + tt * dx), y - (y0 + tt * dy)) > R
-    return ok
+def skeleton(m):
+    """Zhang-Suen thinning: the one-pixel centre line of a mask."""
+    a = np.pad(m.astype(np.uint8), 1)
+    while True:
+        changed = False
+        for step in (0, 1):
+            P = [np.roll(np.roll(a, -dy, 0), -dx, 1) for dy, dx in
+                 ((-1, 0), (-1, 1), (0, 1), (1, 1), (1, 0), (1, -1), (0, -1), (-1, -1))]   # P2..P9
+            B = sum(P); A = sum(((P[i] == 0) & (P[(i + 1) % 8] == 1)) for i in range(8))
+            c = (P[0] * P[2] * P[4] == 0) & (P[2] * P[4] * P[6] == 0) if step == 0 else                 (P[0] * P[2] * P[6] == 0) & (P[0] * P[4] * P[6] == 0)
+            rm = (a == 1) & (B >= 2) & (B <= 6) & (A == 1) & c
+            if rm.any():
+                a[rm] = 0; changed = True
+        if not changed:
+            return a[1:-1, 1:-1].astype(bool)
 
 
-def elements(corner, obs=()):
+def thin(m, width_px):
+    """A mask redrawn as its centre line at a fixed width."""
+    return grow(skeleton(m), max(1, round(width_px / 2))) & grow(m, max(1, round(width_px / 2))) if m.any() else m
+
+
+def elements(corner):
     u0, u1, v0, v1 = PIECES[corner]
     dk = darkness(u0, u1, v0, v1)
     on = board_mask(corner, u0, v0, dk.shape, 0.5)
-    dark = (dk > 0.5) & on
-    rings = ~dark & ~outside(~dark) & on                     # light, fully enclosed by dark
+    dark0 = (dk > 0.5) & on
+    # stripes: the art's fine light dashes. The smooth field only sees their centres, as small light ovals enclosed by
+    # dark (like a sucker ring, but with no dark pad inside). Each is extended along the fainter part of the dash (an
+    # unblurred field) and widened to a width the pour can fill.
+    sharp = darkness(u0, u1, v0, v1, blur=0)
+    rings0 = ~dark0 & ~outside(~dark0) & on
+    info = []
+    for piece in components(rings0):
+        ys, xs = np.nonzero(piece)
+        y0_, y1_, x0_, x1_ = ys.min(), ys.max() + 1, xs.min(), xs.max() + 1
+        has_pad = (fill_holes(piece[y0_:y1_, x0_:x1_]) & dark0[y0_:y1_, x0_:x1_]).any()
+        info.append((piece, xs.mean(), ys.mean(), len(ys) * (SCALE / UP) ** 2, has_pad))
+    padded = [(x, y) for _, x, y, _, pad in info if pad]
+    core = np.zeros_like(rings0)
+    for piece, x, y, area_mm, pad in info:                   # dashes sit on the bare arm, away from the sucker rows
+        far = min((np.hypot(x - px, y - py) for px, py in padded), default=1e9) * SCALE / UP > STRIPE_AWAY
+        if not pad and area_mm < STRIPE_AREA and far:
+            core |= piece
+    faint = (sharp < MARK) & dark0 & grow(core, 2 * UP)
+    stripes = grow(core | faint, round(STRIPE / SCALE * UP)) & (dark0 | core) if core.any() else core
+    dark = dark0 & ~stripes
+    rings = ~dark & ~outside(~dark) & on & ~stripes          # light, fully enclosed by dark
     ringfill = fill_holes(rings)
     pads = dark & ringfill
     body = dark & ~pads
-    cu_ok = board_mask(corner, u0, v0, dk.shape, EDGE) & clear_of(corner, u0, v0, dk.shape, obs)
-    body_cu, pads_cu = body & cu_ok, pads & cu_ok
-    sil = grow(grow(dark | ringfill, CLOSE * UP), -CLOSE * UP) & on   # lines closed up; open curls stay open
-    lines = sil & ~dark & ~ringfill
-    band = sil & ~grow(sil, -round(LINE / SCALE * UP))
+    sil = grow(grow(dark0 | ringfill, CLOSE * UP), -CLOSE * UP) & on   # lines closed up; open curls stay open
     sil = grow(grow(sil, -UP), UP) & on                      # specks (anti-aliasing left at the skull's edge) out
-    halo = grow(sil, round(HALO / SCALE * UP)) & board_mask(corner, u0, v0, dk.shape, 0.3)
-    return {"body": body, "pads": pads, "body_cu": body_cu, "pads_cu": pads_cu, "rings": rings, "lines": lines, "outline": band, "silhouette": sil,
-            "halo": halo}, (u0, v0)
+    lines = sil & ~dark0 & ~ringfill & ~stripes
+    ridge, edge = np.zeros_like(lines), np.zeros_like(lines)
+    jj, ii = np.mgrid[0:lines.shape[0], 0:lines.shape[1]]
+    bx, by = to_board(corner, u0 + (ii + 0.5) / UP, v0 + (jj + 0.5) / UP)
+    for piece in components(lines):
+        pts = OUTLINE_PIECES.get(corner, [])
+        near = any(np.min(np.hypot(bx[piece] - OX - x, by[piece] - OY - y)) < 0.3 for x, y in pts)
+        if near:
+            edge |= piece
+        else:
+            ridge |= piece
+    sw = SILK / SCALE * UP
+    # (not along the board edge, where the art's frame cuts the arms: it stops just short of it)
+    outline = ((sil & ~grow(sil, -round(sw))) & board_mask(corner, u0, v0, sil.shape, 0.5 + SILK + 0.1)) | thin(edge, sw)
+    return {"body": body, "pads": pads, "rings": rings, "stripes": stripes, "ridge": ridge, "edge": edge,
+            "ridge_silk": thin(ridge, sw), "outline_silk": outline, "silhouette": sil, "dark": dark}, (u0, v0)
 
 
 # ---- vector stage: marching squares on a lightly smoothed mask, loops, nesting --------------------------------------
@@ -254,9 +289,9 @@ def polygons(m):
     return list(out.values())
 
 
-def vectors(corner, obs=()):
+def vectors(corner):
     """{element: [(outer, holes)]} in board mm (KiCad coordinates)."""
-    els, (u0, v0) = elements(corner, obs)
+    els, (u0, v0) = elements(corner)
     conv = lambda l: [to_board(corner, u0 + x / UP, v0 + y / UP) for x, y in l]
     return {name: [(conv(o), [conv(h) for h in hs]) for o, hs in polygons(m)] for name, m in els.items()}
 
@@ -316,19 +351,15 @@ def main():
     for g in list(b.Groups()):
         if g.GetName().startswith("Tentacle"):
             b.RemoveNative(g)
-    obs = obstacles(b)
     for corner in PIECES:
-        v = vectors(corner, obs); n = 0
-        n += group(b, f"Tentacle {corner} pour cutout B.Cu", keepout(b, v["halo"]))
-        n += group(b, f"Tentacle {corner} body B.Cu", shapes(b, v["body_cu"], pcbnew.B_Cu))
-        n += group(b, f"Tentacle {corner} pads B.Cu", shapes(b, v["pads_cu"], pcbnew.B_Cu))
+        v = vectors(corner); n = 0
+        n += group(b, f"Tentacle {corner} art cut from the pour B.Cu", keepout(b, v["dark"]))
         for el, lay in (("body", pcbnew.User_1), ("rings", pcbnew.User_2), ("pads", pcbnew.User_3),
-                        ("lines", pcbnew.User_4), ("outline", pcbnew.B_Fab)):
+                        ("stripes", pcbnew.User_4), ("ridge_silk", pcbnew.Eco1_User), ("outline_silk", pcbnew.Eco2_User)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)} (spare)", shapes(b, v[el], lay))
         print(f"{corner}: {n} items; " + ", ".join(f"{k} {len(p)}" for k, p in v.items()))
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
     pcbnew.SaveBoard(sys.argv[1] if len(sys.argv) > 1 else PCB, b)
-
 
 if __name__ == "__main__":
     main()
