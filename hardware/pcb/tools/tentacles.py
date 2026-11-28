@@ -18,11 +18,16 @@ Elements of each tentacle (the art's frame cuts them; those ends go to the board
   outline_silk, ridge_silk   SILK-wide silk options: a band inside the silhouette plus the edge pieces' centre lines;
            the ridge pieces' centre lines
 
-On the board: the art is cut out of the GND pour (rule areas over the dark: body and pads), so the dark parts are bare
-board under the mask and the rings, stripes and ridge are pour copper (the bottom pour keeps islands). No copper of its
-own, so it never clashes with tracks or vias. Spares, on layers that aren't made, to move onto B.Mask / B.Silkscreen:
-User.1 body, User.2 rings (on B.Mask: HASL rings), User.3 pads, User.4 stripes, Eco1.User ridge_silk,
-Eco2.User outline_silk. All in groups named "Tentacle <corner> <element> <layer>"; re-running replaces them.
+On the board (the chosen style): the GND pour is kept out of each tentacle's silhouette (a rule area), and the art
+inside is drawn directly as no-net polygons, not pour, so fine detail survives (down to what's cosmetically possible):
+  rings     B.Cu + B.Mask opening: bare HASL rings
+  stripes   B.Cu under mask (widened to ~0.11 mm, JLC's finest copper)
+  ridge     B.Cu under mask
+  pads      B.Mask opening, no copper: bare FR4 discs
+  outline   B.Silkscreen, SILK wide
+  body      nothing: bare board under the mask (the dark of the art)
+Spares, on layers that aren't made: User.1 body, Eco1.User ridge as a silk centre line.
+All in groups named "Tentacle <corner> <element> <layer>"; re-running replaces them.
 """
 import os
 import sys
@@ -40,11 +45,11 @@ W, H = 53.0, 82.0
 RADIUS = 3.0                       # board corner radius (mm)
 UP = 4                             # work at 4x the art's resolution
 SILK = 0.16                        # mm: silk line width for the outline and ridge options (JLC minimum ~0.15)
-STRIPE = 0.10                      # mm each side the stripes are widened by (art ~0.07 wide -> ~0.3, over the pour's 0.25 min)
+STRIPE = 0.02                      # mm each side the stripes are widened by (art ~0.07 wide -> ~0.11, over JLC's ~0.1 copper)
 STRIPE_AWAY = 3.0                  # mm: a stripe is at least this far from any sucker with a pad (small suckers aren't)
 STRIPE_AREA = 0.12                 # mm2: an enclosed light shape smaller than this, with no pad, is a stripe
 MARK = 0.7                         # sharp darkness below this, well inside the dark = a light mark (stripe)
-CLOSE = 3                          # art px: lines narrower than ~2x this are closed up for the silhouette
+CLOSE = 5                          # art px: lines narrower than ~2x this are closed up for the silhouette
 SIMPLIFY = 0.35                    # work px (~6 um): contour simplification tolerance
 MIN_LOOP = 0.02                    # mm2: drop loops (islands, holes) smaller than this: JPEG specks
 DARK, LIGHT = np.array([96, 0, 96]), np.array([144, 32, 144])   # tentacle and background purple in the art
@@ -353,9 +358,11 @@ def main():
             b.RemoveNative(g)
     for corner in PIECES:
         v = vectors(corner); n = 0
-        n += group(b, f"Tentacle {corner} art cut from the pour B.Cu", keepout(b, v["dark"]))
-        for el, lay in (("body", pcbnew.User_1), ("rings", pcbnew.User_2), ("pads", pcbnew.User_3),
-                        ("stripes", pcbnew.User_4), ("ridge_silk", pcbnew.Eco1_User), ("outline_silk", pcbnew.Eco2_User)):
+        n += group(b, f"Tentacle {corner} silhouette cut from the pour B.Cu", keepout(b, v["silhouette"]))
+        for el, lay in (("rings", pcbnew.B_Cu), ("rings", pcbnew.B_Mask), ("stripes", pcbnew.B_Cu), ("ridge", pcbnew.B_Cu),
+                        ("pads", pcbnew.B_Mask), ("outline_silk", pcbnew.B_SilkS)):
+            n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)}", shapes(b, v[el], lay))
+        for el, lay in (("body", pcbnew.User_1), ("ridge_silk", pcbnew.Eco1_User)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)} (spare)", shapes(b, v[el], lay))
         print(f"{corner}: {n} items; " + ", ".join(f"{k} {len(p)}" for k, p in v.items()))
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
