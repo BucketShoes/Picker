@@ -104,7 +104,8 @@ for f in fps:
         if ref.startswith("SW") and lcsc == "C2888710":
             sym = "TSF002A05026A"
         else:
-            sym = by_lcsc[lcsc]
+            # a value change keeps the land, so fall back to the footprint's own library part (e.g. any 0603 resistor)
+            sym = by_lcsc.get(lcsc) or by_lcsc[f.GetFieldText("LCSC Part")]
         libnick = "PickerBox"
     nets = {}
     for p in f.Pads():

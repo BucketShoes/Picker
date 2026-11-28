@@ -279,7 +279,7 @@ elif MODE == "study":
 else:
     # Movie / interactive file. Scene custom properties drive the lights, so they can be changed in Blender:
     #   led_mcd (per LED, at 100% duty), room_lux, seat1_on .. seat8_on (keyed: a light spinning round at full).
-    MCD, LUX = float(os.environ.get("LED_MCD", "51")), float(os.environ.get("ROOM_LUX", "500"))
+    MCD, LUX = float(os.environ.get("LED_MCD", "77")), float(os.environ.get("ROOM_LUX", "500"))
     sc["led_mcd"] = MCD; sc["room_lux"] = LUX
     k_led = LED_STRENGTH / LED_MCD           # emission strength per mcd
     for s, m in seat_mats.items():
@@ -350,8 +350,8 @@ else:
     sc.id_properties_ui("switch_height_mm").update(min=4.3, max=5.5, step=10, precision=1,
         description="Switch height, mm: 4.3, 4.5, 5.0 (on the board), 5.5. Plunger above the rim = height - 3.2")
     sc.id_properties_ui("led_mcd").update(min=0, max=300, description=(
-        "Per LED at 100% (typical bin). 270 ohm: 34 fresh cell, 32 half-used. 150 ohm: 51 fresh, 47 half, 40 at 2/3 used, "
-        "64 from a 3.3 V programmer. 120 ohm: 58 fresh. One seat lit; more seats at once sag the cell (150 ohm fresh: 2 seats 47, 3 seats 43)"))
+        "Per LED at 100% (typical bin), one seat lit. 47 ohm per LED + 10 ohm shared: 77 fresh cell, 66 half-used, 52 at 2/3 used, "
+        "62 from 3.3 V through the 47 ohm programmer resistor, 150-185 from 5 V. Old 270 ohm: 34 fresh, 32 half"))
     sc.id_properties_ui("room_lux").update(min=0, max=100000, description="Room light at the table: 2 dark, 50 dim bar, 150 home, 500 office, 10000 overcast outdoors")
 
     if MODE == "blend":

@@ -9,3 +9,4 @@ hardware/firmware/.vscode/
 hardware/pcb/render-*.png
 hardware/pcb/route-copper.png
 hardware/render/out/
+hardware/render/board.glb

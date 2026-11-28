@@ -20,7 +20,9 @@ Live JLC data, 2026-11-26. Prices per unit at the lowest break unless noted.
 | SWMODE | 1 | TS-1088-AR02016, 3.9×3 mm tactile, 1.6 N | C720477 | Basic | 715,648 | Mode button in the middle |
 | BAT1 | 1 | Lian Xin XDCR-2032-603, CR2032 holder, top-loading | C7498148 | Extended | 32,265 | Plastic hooks one side, hooked metal contact the other. + face slightly recessed. USD 0.17 |
 | LED1A/B–LED8A/B | 16 | KT-0603R red LED, 0603 | C2286 | Basic | 8.6 M | One outside and one inside each button, between its pads |
-| RL1A/B–RL8A/B | 16 | 270 Ω 0603 | C22966 | Basic | 700,847 | One per LED. Sized so **any** firmware is safe at 5 V (see LED drive) |
+| RL1A/B–RL8A/B | 16 | 47 Ω 0603 | C23182 | Basic | not checked | One per LED (28 Nov: was 270 Ω C22966). See LED drive |
+| RLEDV | 1 | 10 Ω 0603 | C22859 | Basic | not checked | VCC to `LEDV`, the anode rail of all LEDs: shared, so the current falls as more seats light |
+| RPROG | 1 | 47 Ω 0603 | C23182 | Basic | not checked | Programmer VCC (JISP pin 2, `VPROG`) to VCC: caps the LED current on 5 V; no effect on the cell |
 | RRST | 1 | 10 kΩ 0603 | C25804 | Basic | 40 M | RESET pull-up |
 | QBAT | 1 | AO3401A P-MOSFET, SOT-23 | C15127 | Basic | 1.06 M | Reverse-cell protection; gate tied to GND |
 | CDEC1, CDEC2, CAVCC, CAREF | 4 | 100 nF 0603 | C14663 | Basic | 49 M | VCC ×2, AVCC, AREF (the 328PB has one VCC pin, so one fewer) |
@@ -97,23 +99,34 @@ CR2032 − ── GND
 - **On the cell:** QBAT is fully on (gate 3 V below the source; still on at 2.2 V), so the drop is a few mV.
 - **Reversed cell:** QBAT stays off and its body diode blocks. (A holder contact touching both the top and side of a reversed cell
   shorts it inside the holder; no circuit can prevent that.)
-- **Programming: take the cell out first.** Programmer VCC goes straight to VCC. The ISP holes sit right next to the holder as the reminder,
+- **Programming: take the cell out first.** Programmer VCC reaches VCC through RPROG (47 Ω). The ISP holes sit right next to the holder as the reminder,
   and the silkscreen says so.
 - **Sleep current:** 0.2 µA typical (328PB power-down, WDT off, 3 V, 25 °C; DS40001906C Table 33-3). 3.2 µA with the watchdog running.
 
 ## LED drive (5 V safe)
 
-- **LEDs are driven by sinking:** anode to VCC, cathode through its resistor to the pin; a low pin lights it. The LED current then returns
+- **LEDs are driven by sinking:** anode to `LEDV`, cathode through its resistor to the pin; a low pin lights it. The LED current then returns
   through the chip's two GND pins rather than its single VCC pin.
-- **270 Ω per LED** keeps every limit even if firmware lights all 16 at once from a 5 V programmer:
-  - about 10 mA per LED (LED rating 25 mA DC; KT-0603R datasheet rev A.0);
-  - 20 mA per pin (rated 40 mA; test condition 20 mA at 5 V);
-  - at most 80 mA per port group and per GND pin, with seats spread across groups (limits 100 mA each; DS40001906C Table 33-1 and page 407 notes).
-- **From the cell** (corrected 28 Nov 2026; the earlier "about 4 mA" was rough): one seat at 100% is about 3.2 mA per LED on a
-  fresh cell, 3.0 mA half-used, 2.7 mA at 2/3 used, i.e. about 34, 32 and 28 mcd for a typical bin. The limit is headroom: a
-  3.0 V cell less the LED's ~1.9 V leaves ~1 V for resistor and pin. 150 Ω gives ~50% more (51 / 47 mcd), 120 Ω ~70% (58 / 53).
+- **Resistors (28 Nov 2026, the user's choice): 47 Ω per LED, 10 Ω shared (RLEDV, VCC to the anode rail), 47 Ω in the programmer's VCC line
+  (RPROG).** Goal: as bright as practical on the cell with one seat lit (the normal case), nothing broken on 5 V programmer power. Firmware
+  lights one seat at a time (software PWM, one continuous on-time per lit seat per frame), so these are the instantaneous currents.
+  Model: LED Vf = 1.85 V + 12 Ω × I; pin 28 Ω at 3 V, 0–20 Ω at 5 V; MCU 3 mA; brightness ≈ 10.6 mcd per mA for a typical bin.
+
+  | Supply | Per LED | Per pin (2 LEDs) | VCC | Brightness per LED |
+  |---|---|---|---|---|
+  | Cell, fresh (3.0 V, 10 Ω) | 7.2 mA | 14.5 mA | 2.83 V | 77 mcd |
+  | Cell, half-used (3.0 V, 20 Ω) | 6.2 mA | 12.5 mA | 2.69 V | 66 mcd |
+  | Cell, 2/3 used (2.95 V, 35 Ω) | 4.9 mA | 9.7 mA | 2.51 V | 52 mcd |
+  | 3.3 V programmer, through RPROG | 5.9 mA | 11.7 mA | 2.61 V | 62 mcd |
+  | 5 V programmer, through RPROG, pin 20 Ω | 14.1 mA | 28.3 mA | 3.53 V | 150 mcd |
+  | 5 V programmer, through RPROG, pin 0 Ω (bound) | 17.4 mA | 34.8 mA | 3.22 V | 185 mcd |
+
+  Limits: LED 25 mA DC, 40 mW (KT-0603R rev A.0); pin 40 mA absolute maximum (DS40001906C). The 5 V bound is 17.4 mA per LED (70% of
+  its rating) and 34.8 mA per pin (87%). Was 270 Ω per LED, no shared or programmer resistor: 3.2 mA per LED, 34 mcd, on a fresh cell.
   Cell figures from FDK CR2032 DS_935: ~3.0 V open circuit; 10 mA and 50 mA × 15 s pulse curves give ~10 Ω fresh, ~20 Ω at
-  half capacity, ~35 Ω at 160 mAh; ratings 4 mA continuous, 20 mA pulse. Model and per-case table: [`render/study.html`](render/study.html).
+  half capacity, ~35 Ω at 160 mAh; ratings 4 mA continuous, 20 mA pulse.
+- **Data lines from a 5 V programmer:** with an LED lit, VCC sits at 3.2–3.5 V behind RPROG while a 5 V programmer's idle data lines can
+  sit at 5 V, so the ESD diodes would conduct. Not settled: series resistors on the data lines, or a programmer that lets its lines float.
 - **PWM:** software, 6-bit, about 500 Hz on Timer 2 (firmware). PWM sets the average only; it can't make anything brighter than 100%.
   The MCU's limits (40 mA per pin, 100 mA per VCC/GND pin, 100 mA per port group "under steady state") have no pulse rating, so
   they're treated as instantaneous.
@@ -152,7 +165,7 @@ within a category don't cross.
 | Seat | Position | LED | Button |
 |---|---|---|---|
 | 1 | top right | PB2 (14) | PB0 (12) |
-| 2 | right, upper | PB1 (13) | PD7 (11) |
+| 2 | right, upper | PB1 (13) | PC1 (24) |
 | 3 | right, lower | PD6 (10) | PB7 (8) |
 | 4 | bottom right | PD5 (9) | PB6 (7) |
 | 5 | bottom left | PD3 (1) | PC5 (28) |
@@ -162,13 +175,14 @@ within a category don't cross.
 
 - **Mode button:** PC0 (23), directly under the button.
 - **ISP:** PB3 MOSI (15), PB4 MISO (16), PB5 SCK (17), PC6 RESET (29).
-- **Spare:** PD4 (2), PC1 (24), ADC6 (19), ADC7 (22): no-connect flags in the schematic.
+- **Spare:** PD4 (2) and PD7 (11), kept for the "9" and "0" digit LEDs so all 10 LEDs sit on ports B and D (28 Nov: seat 2's
+  button moved from PD7 to PC1 for this). ADC6 (19), ADC7 (22). No-connect flags in the schematic.
 - **Firmware (decided):** the LEDs use software PWM on Timer 2 (about 500 Hz) on both chips, so the hardware PWM pins
   aren't relied on and Timer 0 stays with Arduino's millis(). The clock is 4 MHz. See [`firmware/README.md`](firmware/README.md).
 - **Wake:** every I/O pin has a pin-change interrupt, so any button wakes it.
 - **Battery level:** the internal 1.1 V reference against AVCC; no pin needed.
-- **Nets on the board:** each seat's LED pin drives `LEDn`, which feeds two 270 Ω resistors to the two LED cathodes (`LEDnA_K` outside, `LEDnB_K` inside);
-  LED anodes are on `VCC`. Switch pads 1–2 are `BTNn`, pads 3–4 `GND`.
+- **Nets on the board:** each seat's LED pin drives `LEDn`, which feeds two 47 Ω resistors to the two LED cathodes (`LEDnA_K` outside, `LEDnB_K` inside);
+  LED anodes are on `LEDV` (RLEDV from `VCC`). JISP pin 2 is `VPROG` (RPROG to `VCC`). Switch pads 1–2 are `BTNn`, pads 3–4 `GND`.
 
 ## Sleep and pocket behaviour
 
