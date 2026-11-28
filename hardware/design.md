@@ -7,7 +7,7 @@ firmware only. Planned as a small run of handouts for the gaming club.
 Kept deliberately simple and cheap: no USB, no charger, no boost, no sound, no case. It runs from a CR2032 and sleeps until a
 button is pressed. Every part is SMD and on the top side, so the bottom is flat (stick-on feet, nothing to scratch a table).
 
-Status: **routed KiCad board** in [`pcb/`](pcb) (DRC clean; one re-route pass waits for the hi-res logo, see Open). Firmware started in [`firmware/`](firmware). Lit renders: [`render/`](render), shown live on the site ([`../docs`](../docs)). KiCad renders `pcb/render-*.png` are local only (git-ignored, so new versions don't pile up in history); the switch close-ups there show the **hand-made switch model**, see below. All prices are USD.
+Status: **routed KiCad board** in [`pcb/`](pcb), DRC clean. Firmware started in [`firmware/`](firmware). Lit renders: [`render/`](render), shown live on the site ([`../docs`](../docs)). KiCad renders `pcb/render-*.png` are local only (git-ignored, so new versions don't pile up in history); the switch close-ups there show the **hand-made switch model**, see below. All prices are USD.
 
 ## Parts
 
@@ -208,21 +208,20 @@ within a category don't cross.
 - **Buttons:** 4 down each long side, symmetric, the outer ones in the corners. Rows at 6.5, 29.5, 52.5, 75.5 mm from the top.
   - **Corner switches** sit 3 mm further in than the middle ones (centres 11.9 mm from the long edges), pads left and right.
   - **Middle switches** are turned 90° (pads top and bottom) so their wide land clears the cell holder.
-- **LEDs:** one outside each button (towards its player) and one inside (towards the middle), clear of the switch legs.
-  Moved out from the switches for assembly margin (JLC's upload doesn't flag parts this close).
-  - **Corners:** outer LEDs at the long edges, 4.6 mm along from the switch row towards the middle, next to the seat number.
-    Inner LEDs beside the switch; the bottom two (4B, 5B) 1.5 mm further south to make room for the logo.
-  - **Middle:** outer LEDs 7.5 mm from the switch centre, 4.7 mm towards the board's middle row; inner LEDs 7.8 mm from the centre,
-    4.5 mm towards the nearer short edge, level with the holder ends, so players across the board see them (seat 2 is still hard to see from seats 5 and 6).
+- **LEDs:** one outside each button (towards its player, next to the seat number) and one inside (towards the middle, where
+  players across the board can see it), clear of the switch legs. Placed by hand in KiCad; the right side mirrors the left.
 - **Numbers:** 1–8 in bold silkscreen, 4–5 mm tall at the long edges next to each seat's outer LED, reading from that side.
   **Clockwise from the top right:** right column top to bottom 1–4, left column bottom to top 5–8 (most games pass clockwise).
 - **No reference designators on the silkscreen** (all hidden); "Remove cell to program" either side of the holder's bottom contact.
-- **Middle strip**, top to bottom: hole H1, the mode button (labelled MODE), U1 with QBAT, its capacitors and RESET pull-up, CBULK, the cell holder
-  (centred on the board) with a 20 mm silkscreen circle showing the cell, the ISP holes (labels above), the small logo, hole H2.
-- **Resistors:** each seat's pair side by side, lined up to take the track from the MCU (placed by the user in KiCad, right side mirrored from the left).
-- **Branding:** the Exiles Gaming Club skull ([`art/exiles-logo.png`](art/exiles-logo.png)) in silkscreen, placed by `tools/silk_logo.py`: 48 mm tall on the back
-  with the club name cut out of the skull (purple mask shows through); 12.6 mm tall on top between the ISP holes and H2 (skull only; the text is too fine).
-- **Bottom:** flat. No parts, the big logo. Positions for 4 stick-on feet to be marked.
+- **Middle strip**, top to bottom: hole H1, U1 with its capacitors and, either side of it, the two digit LEDs with their buttons (AUX with
+  the "9" on the left, MODE with the "0" on the right), the cell holder (centred on the board) with a 20 mm silkscreen circle
+  showing the cell, the ISP holes (labels above), the small logo, hole H2.
+- **Resistors:** each seat's pair side by side, lined up to take the track from the MCU.
+- **Branding:** the Exiles Gaming Club skull ([`art/exiles-logo-hires.jpg`](art/exiles-logo-hires.jpg)) in silkscreen, placed by
+  `tools/silk_logo.py`: 48 mm tall on the back with the club name cut out of the skull (purple mask shows through); 12.6 mm tall
+  on top (skull only; the text is too fine).
+- **Bottom:** flat. No parts, the big logo; tentacles from the same art in the bottom corners (styles being tried, see Open).
+  Positions for 4 stick-on feet to be marked.
 
 ## KiCad files ([`pcb/`](pcb))
 - `picker-box.kicad_pcb`: the board. Made by `tools/build_board.py` as a starting point; **the board file is now the source** (edited in KiCad since 26 Nov 2026). The build script no longer matches it.
@@ -231,40 +230,26 @@ within a category don't cross.
   per footprint, a net label on every pin (no wires), one row per seat. `kicad-cli pcb drc --schematic-parity` reports 0 footprint errors.
   ERC lists pin-type warnings only: EasyEDA's symbols mark most pins "unspecified". PDF: [`pcb/picker-box-schematic.pdf`](pcb/picker-box-schematic.pdf).
   From here on change nets in the schematic and use Update PCB from Schematic.
-- **Routing (first pass, 27 Nov 2026):** autorouted by `tools/autoroute.py` (my own grid router, run with KiCad's Python; it
-  wipes all tracks, vias and zones first, so only for starting over). 0.25 mm signal tracks, 0.3 mm VCC/VBAT/GND, 0.2 mm
-  clearance, 0.6/0.3 mm vias, 0.5 mm to the edge, copper kept 3 mm from the mounting-hole centres.
-  - GND is a pour on both sides. Every GND pad has its own via, and there's a 5 mm grid of stitching vias (kept off silkscreen).
-  - Programming nets run on the bottom, dropping through under the chip body. Everything else is mostly on top.
-  - Correct but autorouter-shaped: not symmetric, with some long detours (VCC especially). Tidy by hand in KiCad.
-  - **Second pass (28 Nov 2026)**, after the digit LEDs, AUX button, ISP resistors and part moves. Two hand fixes after it: U1 pin 5
-    (GND) now leaves downward to CBULK's GND pad and VCC joins pins 4 and 6 under the chip (the router had boxed pin 5 in);
-    40 duplicate GND segments from the router removed. The switch footprints declare pads 1-2 and 3-4 as jumper pad groups
-    (joined inside the switch), so SW1 pad 3's GND (with CAVCC/CAREF) reaches the rest through the switch.
+- **Routing:** started with `tools/autoroute.py` (my own grid router, run with KiCad's Python; it wipes all tracks, vias and
+  zones first, so only for starting over), then tidied by hand in KiCad. 0.25 mm signal tracks, 0.3 mm VCC/VBAT/GND, 0.2 mm
+  clearance, 0.6/0.3 mm vias, 0.5 mm to the edge, copper kept 3 mm from the mounting-hole centres. GND is a pour on both sides.
+  Vias through the back logo's silk cost the router extra (a ban left nets unroutable).
+  - The switch footprints declare pads 1-2 and 3-4 as jumper pad groups (joined inside the switch), so GND may pass through a
+    switch (SW1 pad 3 carries CAVCC/CAREF's GND that way).
 - **Courtyards (28 Nov 2026, `tools/courtyard.py`, board and library):** EasyEDA's body outline moved to F.Fab; each courtyard is
   the union of pads and body grown by 0.2 mm (TQFP 0.3, header 0.5), so courtyards touch at JLC's minimum spacing
   (chip-chip 0.4, QFP-chip 0.5). Not covered: QFP-SOT needs 1.0 mm (no SOT near U1). Tested: 0.30 mm chip-chip and 0.45 mm
   chip-QFP both flag.
   - Copper picture: `pcb/route-copper.png` (local only), drawn by `tools/plot_copper.py`. Red/orange = top,
     blue/cyan = bottom, orange = VCC, pink = VBAT, white dots = vias.
-- **DRC** (`kicad-cli pcb drc --schematic-parity`): 0 unconnected, 0 clearance errors, 0 parity issues. It lists only silkscreen
-  warnings, none needing a fix (see Open 2).
+- **DRC** (`kicad-cli pcb drc --schematic-parity`): keep it at 0 errors, 0 unconnected and 0 parity issues.
 - **Renders:** the main switches use the hand-made model; everything else is EasyEDA's.
 
 ## Open
 1. 328P or 328PB: chosen at JLC's BOM step, no KiCad change (likely 328PB at qty 10).
-2. **With the hi-res logo art (one re-route pass):**
-   - Move apart the parts whose silk outlines touch (e.g. CAVCC and CAREF). They pass JLC's spacing (closest:
-     CAVCC to U1 at 0.57 mm against 0.5), but EasyEDA's outlines are drawn to just miss each other at the recommended spacing.
-   - Not LED8A and its "8": moving one number alone would look odd next to the others. Maybe shift the corner numbers 1, 4, 5
-     and 8 all by the same amount (not 2 and 3, which would end up close enough to read as "23").
-   - Seats 2 and 7 (maybe): move each resistor pair up, so the far LED's track doesn't run down past the LED and back.
-   - Try slight logo positions and keep the one with fewest vias under the back logo.
-   - Maybe: two more LEDs (with resistors), "9" and "0", so the 10 LEDs can show scores as decimal digits. No buttons
-     for them. Spare pins on both chips: PD4 (2) and PC1 (24); the 328PB also has PE2/PE3 (19, 22), which are analog-only
-     ADC6/ADC7 on the 328P. Software PWM covers any pin. Placement to decide (e.g. either side of MODE).
-   - Otherwise the silk is fine as it is: outlines crossing their own pads are clipped by JLC and stay readable, the LED pin-1
-     dot sitting on its (anode) pad is simply clipped, and the cell circle counts as part of the holder.
+2. **Tentacles on the back:** test versions of several layer styles are on the board (see the board's tentacle groups);
+   pick one and delete the rest before ordering. Not done, optional: shift the corner numbers 1, 4, 5 and 8 together if any
+   crowd their LED; move the seat 2 and 7 resistor pairs up so the far LED's track doesn't double back.
 3. Programmer: an ESP32-C6 the user already has, wired on a breadboard to the ISP holes at 3.3 V (cell out). Either as a USB ISP bridge, or
    storing the image and flashing it itself (handy for updates on site). Framework: see 4.
    **When the boards arrive** (27 Nov 2026 plan): try an existing ESP32 project before writing one. None was found tested
@@ -285,5 +270,5 @@ within a category don't cross.
    - Other games (e.g. Simon) may run at full power, but sleep when the game ends or after about 10 min idle.
    - **First version written** in [`firmware/`](firmware) (27 Nov 2026): the turn picker (always the mode on wake), MODE for Simon,
      power-down sleep with the stuck-button handling above. Builds for both chips; not yet run on hardware.
-5. **JLC dry run:** done 26 Nov (BOM and footprint preview checked). Since then the only BOM change is the switches
-   C2888711 → C2888710, on the same land, and no footprint has changed. Re-check only if the BOM or footprints change.
+5. **JLC dry run:** done 26 Nov. Redo it before ordering: since then the BOM has gained the digit LEDs, their resistors, the
+   AUX switch and the ISP resistors, and the footprints have new courtyards.
