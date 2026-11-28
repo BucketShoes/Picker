@@ -330,6 +330,30 @@ else:
     sc.frame_start, sc.frame_end = 1, len(heights) * SEG
     sc.render.use_persistent_data = True
 
+    # Switch height (BZCN TSF002 family: 4.3, 4.5, 5.0, 5.5 mm; only the plunger length differs, see design.md).
+    # A shape key moves the plunger (everything above the dome tops, 3.8 mm over the board) up by 1 mm at value 1;
+    # a driver sets it to (height - 5.0) from the scene property.
+    sc["switch_height_mm"] = 5.0
+    done = set()
+    for i in range(1, 9):
+        o = bpy.data.objects[f"SW{i}"]; me = o.data
+        if me.name in done: continue
+        done.add(me.name)
+        if not me.shape_keys: o.shape_key_add(name="Basis")
+        k = o.shape_key_add(name="plunger_up_1mm", from_mix=False)
+        for v, kv in zip(me.vertices, k.data):
+            if v.co.z > 0.0038: kv.co.z = v.co.z + 0.001
+        k.slider_min, k.slider_max = -1.0, 1.0
+        dr = k.driver_add("value").driver; dr.type = "SCRIPTED"
+        v = dr.variables.new(); v.name = "h"; v.targets[0].id_type = "SCENE"; v.targets[0].id = sc; v.targets[0].data_path = '["switch_height_mm"]'
+        dr.expression = "h - 5.0"
+    sc.id_properties_ui("switch_height_mm").update(min=4.3, max=5.5, step=10, precision=1,
+        description="Switch height, mm: 4.3, 4.5, 5.0 (on the board), 5.5. Plunger above the rim = height - 3.2")
+    sc.id_properties_ui("led_mcd").update(min=0, max=300, description=(
+        "Per LED at 100% (typical bin). 270 ohm: 34 fresh cell, 32 half-used. 150 ohm: 51 fresh, 47 half, 40 at 2/3 used, "
+        "64 from a 3.3 V programmer. 120 ohm: 58 fresh. One seat lit; more seats at once sag the cell (150 ohm fresh: 2 seats 47, 3 seats 43)"))
+    sc.id_properties_ui("room_lux").update(min=0, max=100000, description="Room light at the table: 2 dark, 50 dim bar, 150 home, 500 office, 10000 overcast outdoors")
+
     if MODE == "blend":
         sc.cycles.preview_samples = 64
         sc.cycles.use_preview_denoising = True

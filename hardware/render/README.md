@@ -19,7 +19,8 @@ blender -b -P mix.py -- out_site/site_ still.png 7.15 "room=1,seat3=1"
 **Interactive file** (`out/picker-lit.blend`, not committed): open it, hover the 3D view and press Z then Rendered (it opens in
 Rendered already), orbit with the middle mouse, Space plays the spinning light and camera orbit; Numpad 0 looks through the
 movie camera. Scene properties (Properties > Scene > Custom Properties): `led_mcd` per LED at 100%, `room_lux`, `seat1_on`..
-`seat8_on` (keyed for the spin; delete their keys to set them by hand).
+`seat8_on` (keyed for the spin; delete their keys to set them by hand), `switch_height_mm` (4.3, 4.5, 5.0, 5.5; moves
+only the plunger). Hover a property for the brightness values per resistor and cell state.
 
 - Use absolute paths for the folders. Blender sometimes crashes on exit (or at the start of a run) after writing; re-run that view.
 - 7.15 is the exposure that shows 18% grey at 300 lux as 0.18 (scene.py prints it).
