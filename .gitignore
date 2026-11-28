@@ -10,3 +10,5 @@ hardware/pcb/render-*.png
 hardware/pcb/route-copper.png
 hardware/render/out/
 hardware/render/board.glb
+hardware/render/out-mixed/
+hardware/placement-check/

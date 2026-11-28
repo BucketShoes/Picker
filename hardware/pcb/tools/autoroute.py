@@ -21,7 +21,10 @@ import pcbnew
 from PIL import Image, ImageDraw, ImageFilter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-PCB = os.path.join(os.path.dirname(HERE), "picker-box.kicad_pcb")
+PCB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(HERE), "picker-box.kicad_pcb")
+STITCH_GRID = False              # the 5 mm grid of extra GND vias (off: they read as vias to nowhere)
+LOGO_MIN_AREA = 20.0             # mm2: silk polygons this big are logos
+LOGO_VIA_COST = 40.0             # mm-equivalent per via through a logo's silk (a ban left nets unroutable)
 OX = OY = 100.0
 mm, tomm = pcbnew.FromMM, pcbnew.ToMM
 
@@ -188,12 +191,27 @@ for d in board.GetDrawings():
         dr.rectangle([y0 / G, x0 / G, (y0 + tomm(bb.GetHeight())) / G, (x0 + tomm(bb.GetWidth())) / G], fill=255)
 silk = silk.filter(ImageFilter.MaxFilter(7))
 silk_mask = np.array(silk).astype(bool)   # shape (NX, NY)
+# logos (either side): vias through their silk cost LOGO_VIA_COST; the gaps in them (eyes, letters) cost nothing extra
+logo = Image.new("L", (NY, NX), 0)
+dl = ImageDraw.Draw(logo)
+for d in board.GetDrawings():
+    if d.GetLayer() in (pcbnew.F_SilkS, pcbnew.B_SilkS) and d.GetClass() == "PCB_SHAPE" and d.GetShape() == pcbnew.SHAPE_T_POLY:
+        ps = d.GetPolyShape()
+        for o in range(ps.OutlineCount()):
+            if abs(ps.Outline(o).Area()) / 1e12 < LOGO_MIN_AREA:
+                continue
+            for ring_, fill in [(ps.Outline(o), 255)] + [(ps.Hole(o, h), 0) for h in range(ps.HoleCount(o))]:
+                pts = [((tomm(ring_.CPoint(n).y) - OY) / G, (tomm(ring_.CPoint(n).x) - OX) / G) for n in range(ring_.PointCount())]
+                if len(pts) > 2:
+                    dl.polygon(pts, fill=fill)
+logo = logo.filter(ImageFilter.MaxFilter(9))   # via radius 0.3 + 0.1
+logo_mask = np.array(logo).astype(bool)
 # vias also cost extra in the ring round U1 where its pins fan out (under the chip body is fine)
 _u = next(f for f in board.GetFootprints() if f.GetReference() == "U1")
 _ux, _uy = tomm(_u.GetPosition().x) - OX, tomm(_u.GetPosition().y) - OY
 _X, _Y = np.abs(xs[:, None] - _ux), np.abs(ys[None, :] - _uy)
 ring = (np.maximum(_X, _Y) < 7.0) & ~((_X < 3.0) & (_Y < 3.0))
-VIA_PEN = (silk_mask * SILK_VIA_COST + ring * U1_RING_VIA_COST).ravel().tolist()
+VIA_PEN = (silk_mask * SILK_VIA_COST + logo_mask * LOGO_VIA_COST + ring * U1_RING_VIA_COST).ravel().tolist()
 
 netinfo = {n: board.FindNet(n) for n in pads_by_net}
 net_shapes = {}
@@ -688,7 +706,7 @@ for it in range(12):
 ok = stitch_ok()
 frags, comps = gnd_connectivity()
 n_st = 0
-for gx in [float(v) for v in np.arange(3.0, BW - 2.9, 5.0)]:
+for gx in ([float(v) for v in np.arange(3.0, BW - 2.9, 5.0)] if STITCH_GRID else []):
     for gy in [float(v) for v in np.arange(3.0, BL - 2.9, 5.0)]:
         i, j = int(round(gx / G)), int(round(gy / G))
         if ok[i, j] and all(any(frags[m][0] == lay and well_inside(frags[m][1], gx, gy) for m in range(len(frags)))
