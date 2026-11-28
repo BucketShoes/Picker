@@ -57,7 +57,8 @@ STRIPE_AREA = 0.12                 # mm2: an enclosed light shape smaller than t
 MARK = 0.7                         # sharp darkness below this, well inside the dark = a light mark (stripe)
 CLOSE = 5                          # art px: lines narrower than ~2x this are closed up for the silhouette
 SIMPLIFY = 0.35                    # work px (~6 um): contour simplification tolerance
-MIN_LOOP = 0.02                    # mm2: drop loops (islands, holes) smaller than this: JPEG specks
+MIN_LOOP = 0.02                    # mm2: drop loops (islands, holes) smaller than this: JPEG specks (automatic
+                                    # classification only; a hand-painted map is traced as painted)
 PAD_WEB = 0.1                       # mm of mask between a bare-FR4 sucker opening and the GND pour
 DARK, LIGHT = np.array([96, 0, 96]), np.array([144, 32, 144])   # tentacle and background purple in the art
 mm = pcbnew.FromMM
@@ -264,6 +265,8 @@ def elements(corner):
     outline = ((sil & ~grow(sil, -round(sw))) & board_mask(corner, u0, v0, sil.shape, 0.5 + SILK + 0.1)) | thin(edge, sw)
     return {"body": body, "pads": pads, "rings": rings, "stripes": stripes, "ridge": ridge, "edge": edge,
             "ridge_silk": thin(ridge, sw), "outline_silk": outline, "dark": body | pads,
+            # mask openings stop where the outline silk starts, so the outline runs on unbroken past edge suckers
+            "pads_mask": pads & ~outline, "rings_mask": rings & ~outline,
             # a sucker painted out to the tentacle's edge: the pour stays PAD_WEB back from its bare-FR4 opening, so
             # a strip of mask over bare board separates them (the opening would otherwise expose the pour's edge)
             "silhouette": sil | (grow(pads, round(PAD_WEB / SCALE * UP)) & on)}, (u0, v0)
@@ -348,9 +351,9 @@ def inside(pt, l):
     return bool(np.count_nonzero(c) % 2)
 
 
-def polygons(m):
+def polygons(m, min_loop=MIN_LOOP):
     """Mask -> [(outer, [holes])] in work px."""
-    small = MIN_LOOP / (SCALE / UP) ** 2
+    small = min_loop / (SCALE / UP) ** 2
     loops = [l for l in contours(m) if len(l) >= 3 and abs(area(l)) > small]
     bbox = [(min(p[0] for p in l), max(p[0] for p in l), min(p[1] for p in l), max(p[1] for p in l)) for l in loops]
     parents = []
@@ -371,7 +374,8 @@ def vectors(corner):
     """{element: [(outer, holes)]} in board mm (KiCad coordinates)."""
     els, (u0, v0) = elements(corner)
     conv = lambda l: [to_board(corner, u0 + x / UP, v0 + y / UP) for x, y in l]
-    return {name: [(conv(o), [conv(h) for h in hs]) for o, hs in polygons(m)] for name, m in els.items()}
+    ml = 0 if os.path.exists(map_path(corner)) else MIN_LOOP
+    return {name: [(conv(o), [conv(h) for h in hs]) for o, hs in polygons(m, ml)] for name, m in els.items()}
 
 
 # ---- board stage -------------------------------------------------------------------------------------------------
@@ -432,8 +436,8 @@ def main():
     for corner in PIECES:
         v = vectors(corner); n = 0
         n += group(b, f"Tentacle {corner} silhouette cut from the pour B.Cu", keepout(b, v["silhouette"]))
-        for el, lay in (("rings", pcbnew.B_Cu), ("rings", pcbnew.B_Mask), ("stripes", pcbnew.B_Cu), ("ridge", pcbnew.B_Cu),
-                        ("pads", pcbnew.B_Mask), ("outline_silk", pcbnew.B_SilkS)):
+        for el, lay in (("rings", pcbnew.B_Cu), ("rings_mask", pcbnew.B_Mask), ("stripes", pcbnew.B_Cu), ("ridge", pcbnew.B_Cu),
+                        ("pads_mask", pcbnew.B_Mask), ("outline_silk", pcbnew.B_SilkS)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)}", shapes(b, v[el], lay))
         for el, lay in (("body", pcbnew.User_1), ("ridge_silk", pcbnew.Eco1_User)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)} (spare)", shapes(b, v[el], lay))
