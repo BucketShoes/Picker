@@ -1,6 +1,12 @@
 """Tentacles from the club art (hardware/art/exiles-logo-hires.jpg) in the four corners of the back, as vector shapes.
 
     "C:/Program Files/KiCad/10.0/bin/python.exe" hardware/pcb/tools/tentacles.py [out.kicad_pcb]
+    "C:/Program Files/KiCad/10.0/bin/python.exe" hardware/pcb/tools/tentacles.py --export-maps
+
+Hand-editable class maps: --export-maps writes hardware/art/tentacles/<corner>.png (one flat colour per class, legend
+on the right, the art's orientation = the back seen from behind) and <corner>-art.png (the art at the same size, to
+compare or overlay). Recolour pieces there (bucket fill / pencil, save as PNG); when a map exists the board run uses it
+instead of the automatic classification. Exporting again keeps existing maps unless given --force.
 
 Tracing: the art's colour is turned into a smooth "how dark-purple is this" value (projected between the background
 purple and the tentacle purple, lightly blurred against JPEG noise, upsampled 4x bicubic), and each element's edge is
@@ -147,11 +153,13 @@ def thin(m, width_px):
     return grow(skeleton(m), max(1, round(width_px / 2))) & grow(m, max(1, round(width_px / 2))) if m.any() else m
 
 
-def elements(corner):
+def auto_classes(corner):
+    """The art's own classification of each work pixel: body, pads, rings, stripes, ridge, edge (masks)."""
     u0, u1, v0, v1 = PIECES[corner]
     dk = darkness(u0, u1, v0, v1)
     on = board_mask(corner, u0, v0, dk.shape, 0.5)
     dark0 = (dk > 0.5) & on
+    dark0 = grow(grow(dark0, -UP), UP) & dark0               # slivers under 2 art px (skull-edge anti-aliasing) out
     # stripes: the art's fine light dashes. The smooth field only sees their centres, as small light ovals enclosed by
     # dark (like a sucker ring, but with no dark pad inside). Each is extended along the fainter part of the dash (an
     # unblurred field) and widened to a width the pour can fill.
@@ -189,11 +197,72 @@ def elements(corner):
             edge |= piece
         else:
             ridge |= piece
+    return {"body": body, "pads": pads, "rings": rings, "stripes": stripes, "ridge": ridge, "edge": edge}
+
+
+# ---- hand-editable class maps (hardware/art/tentacles/<corner>.png) ---------------------------------------------------
+# One flat colour per class, at the work resolution (UP x the art), the art's orientation (= the back seen from
+# behind). If a map exists, it replaces the automatic classification for that corner. A legend strip of LEGEND px on
+# the right is ignored when reading; every pixel snaps to the nearest class colour.
+MAPS = os.path.join(os.path.dirname(os.path.dirname(HERE)), "art", "tentacles")
+CLASSES = [("background", (255, 255, 255)), ("body", (70, 30, 100)), ("ridge", (0, 190, 80)),
+           ("edge", (230, 30, 30)), ("stripes", (255, 0, 200)), ("rings", (0, 190, 255)), ("pads", (255, 200, 0))]
+LEGEND = 260
+
+
+def map_path(corner):
+    return os.path.join(MAPS, f"{corner}.png")
+
+
+def read_map(corner, shape):
+    a = np.asarray(Image.open(map_path(corner)).convert("RGB")).astype(int)[:shape[0], :shape[1]]
+    pal = np.array([c for _, c in CLASSES])
+    idx = np.argmin(((a[:, :, None, :] - pal[None, None]) ** 2).sum(-1), axis=2)
+    return {name: idx == i for i, (name, _) in enumerate(CLASSES) if name != "background"}
+
+
+def export_maps():
+    from PIL import ImageFont
+    os.makedirs(MAPS, exist_ok=True)
+    try:
+        font = ImageFont.truetype("arial.ttf", 22)
+    except Exception:
+        font = None
+    for corner, (u0, u1, v0, v1) in PIECES.items():
+        if os.path.exists(map_path(corner)) and "--force" not in sys.argv:
+            print("kept (exists; --force to overwrite)", map_path(corner)); continue
+        cls = auto_classes(corner)
+        h, w = next(iter(cls.values())).shape
+        img = Image.new("RGB", (w + LEGEND, h), (255, 255, 255))
+        for name, col in CLASSES[1:]:                        # later classes paint over earlier ones
+            m = np.asarray(Image.fromarray(np.where(cls[name], 255, 0).astype(np.uint8))
+                           .filter(ImageFilter.GaussianBlur(1.0))) > 127     # the same smoothing the tracer uses
+            img.paste(Image.new("RGB", (w, h), col), (0, 0), Image.fromarray(np.where(m, 255, 0).astype(np.uint8)))
+        d = ImageDraw.Draw(img)
+        d.rectangle((w, 0, w + LEGEND, h), fill=(235, 235, 235))
+        for i, (name, col) in enumerate(CLASSES):
+            y = 20 + i * 70
+            d.rectangle((w + 20, y, w + 80, y + 50), fill=col, outline=(0, 0, 0))
+            d.text((w + 95, y + 12), name, fill=(0, 0, 0), font=font)
+        img.save(map_path(corner))
+        art = Image.open(ART).convert("RGB").crop((u0, v0, u1, v1)).resize((w, h), Image.LANCZOS)
+        art.save(os.path.join(MAPS, f"{corner}-art.png"))
+        print("wrote", map_path(corner), img.size)
+
+
+def elements(corner):
+    u0, u1, v0, v1 = PIECES[corner]
+    shape = ((v1 - v0) * UP, (u1 - u0) * UP)
+    on = board_mask(corner, u0, v0, shape, 0.5)
+    cls = read_map(corner, shape) if os.path.exists(map_path(corner)) else auto_classes(corner)
+    cls = {k: m & on for k, m in cls.items()}
+    body, pads, rings, stripes, ridge, edge = (cls[k] for k in ("body", "pads", "rings", "stripes", "ridge", "edge"))
+    sil = body | pads | rings | stripes | ridge | edge
     sw = SILK / SCALE * UP
     # (not along the board edge, where the art's frame cuts the arms: it stops just short of it)
     outline = ((sil & ~grow(sil, -round(sw))) & board_mask(corner, u0, v0, sil.shape, 0.5 + SILK + 0.1)) | thin(edge, sw)
     return {"body": body, "pads": pads, "rings": rings, "stripes": stripes, "ridge": ridge, "edge": edge,
-            "ridge_silk": thin(ridge, sw), "outline_silk": outline, "silhouette": sil, "dark": dark}, (u0, v0)
+            "ridge_silk": thin(ridge, sw), "outline_silk": outline, "silhouette": sil, "dark": body | pads}, (u0, v0)
 
 
 # ---- vector stage: marching squares on a lightly smoothed mask, loops, nesting --------------------------------------
@@ -366,7 +435,10 @@ def main():
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)} (spare)", shapes(b, v[el], lay))
         print(f"{corner}: {n} items; " + ", ".join(f"{k} {len(p)}" for k, p in v.items()))
     pcbnew.ZONE_FILLER(b).Fill(b.Zones())
-    pcbnew.SaveBoard(sys.argv[1] if len(sys.argv) > 1 else PCB, b)
+    pcbnew.SaveBoard(sys.argv[1] if len(sys.argv) > 1 and not sys.argv[1].startswith("--") else PCB, b)
 
 if __name__ == "__main__":
-    main()
+    if "--export-maps" in sys.argv:
+        export_maps()
+    else:
+        main()
