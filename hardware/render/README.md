@@ -2,15 +2,13 @@
 
 Path-traced renders of the board with its own LEDs as the light (Blender 4.0, Cycles, OptiX). Each seat's LEDs are
 rendered alone in the dark, plus one render with only the room light. Light adds, so any mix of seats, brightness and
-room light is exact: `mix.py` does it offline; `study.html` (brightness page: no overlays, drive current from resistor,
-cell state and LED bin) and the site (`docs/index.html`, playable picker) do it live in WebGL.
+room light is exact: `mix.py` does it offline; the site (`docs/index.html`, playable picker) does it live in WebGL.
+For looking at the board, use the interactive Blender file (below): Cycles renders the LEDs in real time there.
 
 ```
 kicad-cli pcb export glb -f --include-tracks --include-pads --include-zones --include-silkscreen --include-soldermask -o board.glb ../pcb/picker-box.kicad_pcb
-blender -b -P scene.py -- board.glb out_site site all all 2048     # the website's view: 9 layers + site.json
-blender -b -P scene.py -- board.glb out_study study all all 2048   # brightness page: 9 viewpoints x 9 layers
+blender -b -P scene.py -- board.glb out_site site all all 2048     # the website's view: 11 layers + site.json
 blender -b -P export_web.py -- out_site ../../docs/board 7.15 88   # EXR -> WebP (x/(1+x) encoded)
-blender -b -P export_web.py -- out_study study 7.15 88
 blender -b -P scene.py -- board.glb out blend                      # out/picker-lit.blend: interactive (see below)
 blender -b -P scene.py -- board.glb out movie all all 256          # fly-around MP4; env ROOM_LUX, LED_MCD
 blender -b -P mix.py -- out_site/site_ still.png 7.15 "room=1,seat3=1"
@@ -33,4 +31,4 @@ only the plunger). Hover a property for the brightness values per resistor and c
 - Model fixes made in the script: the holder's imported normals are dropped and its body is white translucent plastic
   (contacts metal, EasyEDA logo decal covered); the 1206 cap is recoloured; a CR2032 is added, held up by the holder with
   its top 0.3 mm below the holder's; the JISP header is removed (holes only on the real board).
-- Image sets (docs/board 0.6 MB, study/ 2.3 MB) are left uncommitted until checked.
+- The site's image set (docs/board, about 0.5 MB) is committed only after it has been checked.

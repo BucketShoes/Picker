@@ -6,7 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
-GLB, OUT, MODE = args[0], args[1], args[2]      # MODE: site | study | movie | blend
+GLB, OUT, MODE = args[0], args[1], args[2]      # MODE: site | movie | blend
 VIEWS = args[3] if len(args) > 3 else "all"
 LAYERS = args[4] if len(args) > 4 else "all"
 SAMPLES = int(args[5]) if len(args) > 5 else 512
@@ -191,7 +191,7 @@ def aim(c, loc, up):
     c.rotation_euler = Matrix((r, u, -f)).transposed().to_euler()
 
 def cam(name, az_deg, el_deg, dist, up=(0, 1, 0), fill=(0.88, 0.80)):
-    """up=(0,1,0): board +y up the screen (site); up=(0,0,1): level horizon (study). Fits the board to `fill`."""
+    """up=(0,1,0): board +y up the screen (site); up=(0,0,1): level horizon. Fits the board to `fill`."""
     az, el = math.radians(az_deg), math.radians(el_deg)
     loc = Vector((dist * math.cos(el) * math.cos(az), dist * math.cos(el) * math.sin(az), dist * math.sin(el)))
     c = bpy.data.objects.new(name, bpy.data.cameras.new(name))
@@ -269,14 +269,6 @@ if MODE == "site":
     # switch sides show and it reads as 3D while the grid stays square (left/right symmetric).
     sc.render.resolution_x, sc.render.resolution_y = 1000, 2000
     views = {"site": cam("site", -90, 65, 0.6)}
-    render_layers(views, pick(VIEWS, views), pick(LAYERS, LAYER_NAMES))
-
-elif MODE == "study":
-    # Brightness study: seated eye height all the way round (every 45 deg, 25 deg up), plus overhead. Level horizon.
-    sc.render.resolution_x, sc.render.resolution_y = 1200, 800
-    names = {0: "e", 45: "ne", 90: "n", 135: "nw", 180: "w", 225: "sw", 270: "s", 315: "se"}
-    views = {n: cam(n, a, 25, 0.6, up=(0, 0, 1), fill=(0.80, 0.80)) for a, n in names.items()}
-    views["top"] = cam("top", -90, 89.5, 0.6, up=(1, 0, 0), fill=(0.85, 0.85))
     render_layers(views, pick(VIEWS, views), pick(LAYERS, LAYER_NAMES))
 
 else:
