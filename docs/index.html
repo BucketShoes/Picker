@@ -36,12 +36,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #lines { position: absolute; pointer-events: none; overflow: visible; }
 #lines path { fill: rgba(255,255,255,0); stroke: rgba(255,255,255,.18); stroke-width: 1; stroke-linejoin: round; transition: stroke .2s, fill .2s; }
 #lines path.on { stroke: rgba(255,255,255,.45); fill: rgba(255,255,255,.05); }
-#mode, #room {
+#mode, #room, #aux {
   position: absolute; display: grid; place-items: end center; padding: 0 0 4px; box-sizing: border-box; margin: 0;
   border: 1px dashed rgba(255,255,255,.32); border-radius: 10px; background: rgba(18,14,22,.18);
   color: transparent; font: 500 10px/1 var(--display); letter-spacing: .16em; text-decoration: none; cursor: pointer;
   touch-action: pan-y; z-index: 2;
 }
+#aux { pointer-events: none; cursor: default; }
 #mode:focus-visible, #room:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .status {
   position: absolute; left: 0; right: 0; text-align: center; pointer-events: none;
@@ -79,6 +80,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <canvas id="cv" aria-label="The picker box"></canvas>
   <svg id="lines" aria-hidden="true"></svg>
   <div id="grid" aria-label="Seats: hold one each"></div>
+  <div id="aux" aria-hidden="true"></div>
   <a id="mode" href="classic.html" aria-label="MODE: switch to the classic picker">MODE</a>
   <button id="room" type="button" aria-label="Logo: switch the room between office light and dark">ROOM</button>
   <div id="live" class="status">Loading the board&hellip;</div>
@@ -162,7 +164,11 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   // ---- layout ------------------------------------------------------------------------------------------------------
   // The touch grid is the board's outline in the image, as wide as fits with at least ~7% of the height left as
   // table (top and bottom) to scroll from. MODE sits where the image's MODE switch is.
-  let GRID_ASPECT = 0.632, MODE_REL = [0.49, 0.107];   // replaced from site.json once it loads
+  let GRID_ASPECT = 0.632, MODE_REL = [0.765, 0.188];   // replaced from site.json once it loads
+  // Row edges as fractions of the board's height (0 = top edge, 1 = bottom), so each row's touch area is centred on
+  // its switches' tops in the image: the view looks down at an angle, so the far row's tops sit near the board's edge
+  // and its touch area reaches above the board. Replaced from site.json once it loads.
+  let ROW_EDGES = [-0.0925, 0.1802, 0.4573, 0.7444, 1.0358];
   let cur = null, imgRect = [0, 0, 1, 1], W = 0, H = 0;
   const SVGNS = "http://www.w3.org/2000/svg", linesEl = document.getElementById("lines");
   const cells = {};   // seat -> outline path
@@ -171,11 +177,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   // site_room.webp, 28 Nov). Re-measure after new renders.
   const LOGO_REL = { x0: 0.375, x1: 0.625, y0: 0.752, y1: 0.935 };
   const roomEl = document.getElementById("room");
-  let gridBox = { x: 0, y: 0, w: 1, h: 1 }, modeBox = { x: 0, y: 0, w: 0, h: 0 }, logoBox = { x: 0, y: 0, w: 0, h: 0 };   // boxes relative to the grid
-  // The view looks down at an angle, so the far switches' tops show above the board's top edge: the top row's
-  // touch area reaches this far (fraction of the board's height) above the board.
-  const TOP_EXTRA = 0.05;
-  let ext = 0;   // TOP_EXTRA in px
+  // MODE (with the "0" digit beside it) and, mirrored, the AUX button with the "9": notches out of seats 1/2 and 8/7.
+  const auxEl = document.getElementById("aux");
+  let gridBox = { x: 0, y: 0, w: 1, h: 1 }, modeBox = { x: 0, y: 0, w: 0, h: 0 }, auxBox = { x: 0, y: 0, w: 0, h: 0 }, logoBox = { x: 0, y: 0, w: 0, h: 0 };   // boxes relative to the board
+  let ext = 0;   // px from the touch area's top down to the board's top edge
 
   // A polygon with every corner rounded (radius r, less where the sides are short).
   function roundedPath(pts, r) {
@@ -199,9 +204,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   function drawCells() {
     const { w, h } = gridBox, g = 3;
     const grow = b => ({ x0: b.x - g, x1: b.x + b.w + g, y0: b.y - g, y1: b.y + b.h + g });
-    const bites = [grow(modeBox), grow(logoBox)].map(b => ({ ...b, y0: b.y0 + ext, y1: b.y1 + ext }));
+    const bites = [grow(auxBox), grow(logoBox)].map(b => ({ ...b, y0: b.y0 + ext, y1: b.y1 + ext }));
     ROWS.forEach((pair, row) => pair.forEach((seat, col) => {
-      const y0 = row ? ext + row * h / 4 + g : g, y1 = ext + (row + 1) * h / 4 - g;
+      const y0 = ext + ROW_EDGES[row] * h + g, y1 = ext + ROW_EDGES[row + 1] * h - g;
       // Draw both columns as a left-column cell; the right column is mirrored (and its bites with it).
       const x0 = g, x1 = w / 2 - g, mir = col === 1;
       const bite = bites.map(b => mir ? { x0: w - b.x1, x1: w - b.x0, y0: b.y0, y1: b.y1 } : b).find(b => b.x0 < x1 && b.y1 > y0 && b.y0 < y1);
@@ -219,15 +224,22 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
       const x0 = Math.min(...q.map(p => p[0])), x1 = Math.max(...q.map(p => p[0])), y0 = Math.min(...q.map(p => p[1])), y1 = Math.max(...q.map(p => p[1]));
       GRID_ASPECT = (x1 - x0) * iw / ((y1 - y0) * ih);
       MODE_REL = [(m[0] - x0) / (x1 - x0), (m[1] - y0) / (y1 - y0)];
+      const sw = cur.meta.switch, c = ROWS.map(([a, b]) => ((sw["seat" + a][1] + sw["seat" + b][1]) / 2 - y0) / (y1 - y0));
+      const mid = [1, 2, 3].map(i => (c[i - 1] + c[i]) / 2);
+      ROW_EDGES = [2 * c[0] - mid[0], ...mid, 2 * c[3] - mid[2]];
     }
-    const gw = Math.min(W * 0.96, H * 0.86 * GRID_ASPECT / (1 + TOP_EXTRA)), gh = gw / GRID_ASPECT;
-    ext = gh * TOP_EXTRA;
-    gridBox = { x: (W - gw) / 2, y: (H - gh + ext) / 2, w: gw, h: gh };   // the board; the touch area adds ext above it
-    for (const el of [gridEl, linesEl]) Object.assign(el.style, { left: gridBox.x + "px", top: gridBox.y - ext + "px", width: gw + "px", height: gh + ext + "px" });
-    linesEl.setAttribute("viewBox", `0 0 ${gw} ${gh + ext}`);
-    const mw = gw * 0.2, mh = gw * 0.19;
-    modeBox = { x: MODE_REL[0] * gw - mw / 2, y: MODE_REL[1] * gh - mh * 0.55, w: mw, h: mh };
-    Object.assign(modeEl.style, { left: gridBox.x + modeBox.x + "px", top: gridBox.y + modeBox.y + "px", width: mw + "px", height: mh + "px" });
+    const span = ROW_EDGES[4] - ROW_EDGES[0];
+    const gw = Math.min(W * 0.96, H * 0.86 * GRID_ASPECT / span), gh = gw / GRID_ASPECT;
+    ext = -ROW_EDGES[0] * gh;
+    gridBox = { x: (W - gw) / 2, y: (H - span * gh) / 2 + ext, w: gw, h: gh };   // the board; the touch area is centred
+    for (const el of [gridEl, linesEl]) Object.assign(el.style, { left: gridBox.x + "px", top: gridBox.y - ext + "px", width: gw + "px", height: span * gh + "px" });
+    linesEl.setAttribute("viewBox", `0 0 ${gw} ${span * gh}`);
+    // The notch covers the button and its digit (the "0" sits left of MODE), centred a little left of the button.
+    const mw = gw * 0.19, mh = gh * 0.11;
+    modeBox = { x: (MODE_REL[0] - 0.05) * gw - mw / 2, y: MODE_REL[1] * gh - mh * 0.45, w: mw, h: mh };
+    auxBox = { ...modeBox, x: gw - modeBox.x - mw };
+    for (const [el, b] of [[modeEl, modeBox], [auxEl, auxBox]])
+      Object.assign(el.style, { left: gridBox.x + b.x + "px", top: gridBox.y + b.y + "px", width: b.w + "px", height: b.h + "px" });
     logoBox = { x: LOGO_REL.x0 * gw, y: LOGO_REL.y0 * gh, w: (LOGO_REL.x1 - LOGO_REL.x0) * gw, h: (LOGO_REL.y1 - LOGO_REL.y0) * gh };
     Object.assign(roomEl.style, { left: gridBox.x + logoBox.x + "px", top: gridBox.y + logoBox.y + "px", width: logoBox.w + "px", height: logoBox.h + "px" });
     drawCells();
@@ -261,10 +273,10 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   const ptr = new Map();   // pointerId -> seat
   function seatAt(x, y) {
     const r = gridEl.getBoundingClientRect(), gx = x - r.left, gy = y - r.top - ext;   // gy from the board's top edge
-    for (const m of [modeBox, logoBox])   // the MODE and logo notches are no seat
+    for (const m of [modeBox, auxBox, logoBox])   // the MODE, AUX and logo notches are no seat
       if (gx >= m.x - 3 && gx <= m.x + m.w + 3 && gy >= m.y - 3 && gy <= m.y + m.h + 3) return 0;
-    const c = Math.floor(gx / r.width * 2), row = gy < 0 && gy >= -ext - 1 ? 0 : Math.floor(gy / gridBox.h * 4);
-    if (c < 0 || c > 1 || row < 0 || row > 3) return 0;
+    const c = Math.floor(gx / r.width * 2), f = gy / gridBox.h, row = [0, 1, 2, 3].find(i => f >= ROW_EDGES[i] && f < ROW_EDGES[i + 1]);
+    if (c < 0 || c > 1 || row === undefined) return 0;
     return ROWS[row][c];
   }
   function heldSet() { return new Set([...ptr.values()].filter(Boolean)); }
