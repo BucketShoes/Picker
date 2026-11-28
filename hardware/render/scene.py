@@ -124,7 +124,9 @@ bo = bpy.data.objects["BAT1"]
 bo.data.materials[[i for i, mm in enumerate(bo.data.materials) if mm.name == "mat_1"][0]] = M_HOLDER
 bo.data.materials[[i for i, mm in enumerate(bo.data.materials) if mm.name == "mat_4"][0]] = M_HOLDER  # EasyEDA logo decal
 
-# LEDs: lens (mat_8) becomes clear epoxy that emits; one material per seat so each can be switched.
+# LEDs: lens (mat_8) becomes clear epoxy that emits; one material per seat so each can be switched. LED9 and LED0
+# (the digits beside AUX and MODE) get their own layers, led9 and led0.
+lname = lambda s: f"seat{s}" if 1 <= s <= 8 else f"led{s}"
 seat_mats = {}
 lens_area = None
 for o in bpy.data.objects:
@@ -215,6 +217,7 @@ def meta(c):
     pr = lambda p: [round(v, 4) for v in (world_to_camera_view(sc, c, p).x, 1 - world_to_camera_view(sc, c, p).y)]
     sw = {f"seat{i}": pr(bpy.data.objects[f"SW{i}"].matrix_world.translation + Vector((0, 0, 0.005))) for i in range(1, 9)}
     sw["mode"] = pr(bpy.data.objects["SWMODE"].matrix_world.translation + Vector((0, 0, 0.0019)))
+    sw["aux"] = pr(bpy.data.objects["SWAUX"].matrix_world.translation + Vector((0, 0, 0.0019)))
     return {"board": [pr(p) for p in (BOARD[1], BOARD[3], BOARD[2], BOARD[0])], "switch": sw,
             "size": [sc.render.resolution_x, sc.render.resolution_y]}
 
@@ -241,7 +244,7 @@ def set_layer(layer):
     bg.inputs["Strength"].default_value = WORLD_STRENGTH if room else 0.0
     for s, m in seat_mats.items():
         m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"].default_value = \
-            LED_STRENGTH if layer == f"seat{s}" else 0.0
+            LED_STRENGTH if layer == lname(s) else 0.0
 
 def render_layers(views, vnames, lnames):
     sc.render.image_settings.file_format = "OPEN_EXR"
@@ -258,7 +261,7 @@ def render_layers(views, vnames, lnames):
             bpy.ops.render.render(write_still=True)
             print("WROTE", sc.render.filepath)
 
-LAYER_NAMES = ["room"] + [f"seat{s}" for s in range(1, 9)]
+LAYER_NAMES = ["room"] + [f"seat{s}" for s in range(1, 9)] + ["led9", "led0"]
 pick = lambda spec, allv: list(allv) if spec == "all" else spec.split(",")
 
 if MODE == "site":
@@ -283,10 +286,10 @@ else:
     sc["led_mcd"] = MCD; sc["room_lux"] = LUX
     k_led = LED_STRENGTH / LED_MCD           # emission strength per mcd
     for s, m in seat_mats.items():
-        sc[f"seat{s}_on"] = 0.0
+        sc[f"{lname(s)}_on"] = 0.0
         sock = m.node_tree.nodes["Principled BSDF"].inputs["Emission Strength"]
         fc = sock.driver_add("default_value"); dr = fc.driver; dr.type = "SCRIPTED"
-        for nm, path in (("mcd", '["led_mcd"]'), ("on", f'["seat{s}_on"]')):
+        for nm, path in (("mcd", '["led_mcd"]'), ("on", f'["{lname(s)}_on"]')):
             v = dr.variables.new(); v.name = nm; v.targets[0].id_type = "SCENE"; v.targets[0].id = sc; v.targets[0].data_path = path
         dr.expression = f"mcd * on * {k_led:.6f}"
     place_light(-30)
