@@ -58,6 +58,7 @@ MARK = 0.7                         # sharp darkness below this, well inside the 
 CLOSE = 5                          # art px: lines narrower than ~2x this are closed up for the silhouette
 SIMPLIFY = 0.35                    # work px (~6 um): contour simplification tolerance
 MIN_LOOP = 0.02                    # mm2: drop loops (islands, holes) smaller than this: JPEG specks
+PAD_WEB = 0.1                       # mm of mask between a bare-FR4 sucker opening and the GND pour
 DARK, LIGHT = np.array([96, 0, 96]), np.array([144, 32, 144])   # tentacle and background purple in the art
 mm = pcbnew.FromMM
 
@@ -262,7 +263,10 @@ def elements(corner):
     # (not along the board edge, where the art's frame cuts the arms: it stops just short of it)
     outline = ((sil & ~grow(sil, -round(sw))) & board_mask(corner, u0, v0, sil.shape, 0.5 + SILK + 0.1)) | thin(edge, sw)
     return {"body": body, "pads": pads, "rings": rings, "stripes": stripes, "ridge": ridge, "edge": edge,
-            "ridge_silk": thin(ridge, sw), "outline_silk": outline, "silhouette": sil, "dark": body | pads}, (u0, v0)
+            "ridge_silk": thin(ridge, sw), "outline_silk": outline, "dark": body | pads,
+            # a sucker painted out to the tentacle's edge: the pour stays PAD_WEB back from its bare-FR4 opening, so
+            # a strip of mask over bare board separates them (the opening would otherwise expose the pour's edge)
+            "silhouette": sil | (grow(pads, round(PAD_WEB / SCALE * UP)) & on)}, (u0, v0)
 
 
 # ---- vector stage: marching squares on a lightly smoothed mask, loops, nesting --------------------------------------
