@@ -24,7 +24,7 @@ static const uint8_t BTN_D[SEATS + 1] = {0, 0, 0, 0, 0, 0, 0, 0, 0};
 #define BTN_PD 0
 
 // Every other I/O pin is an input with its pull-up on, so nothing floats in sleep:
-// PB3-PB5 (ISP), PD4 and PD7 (spare: kept for the "9" and "0" digit LEDs). PC6 is RESET. On the 328PB, PE2/PE3 (spare) too, but never PE0/PE1:
+// PB3-PB5 (ISP; PB5/SCK also has the AUX button), PD4 and PD7 (the "9" and "0" digit LEDs: not driven yet, so pulled up = off). PC6 is RESET. On the 328PB, PE2/PE3 (spare) too, but never PE0/PE1:
 // they are tied to GND and VCC so either chip fits, and a pull-up on PE0 would leak into GND.
 #define PULL_PB (BTN_PB | _BV(PB3) | _BV(PB4) | _BV(PB5))
 #define PULL_PC BTN_PC

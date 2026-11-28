@@ -105,7 +105,7 @@ board = pcbnew.LoadBoard(PCB)
 for t in list(board.GetTracks()):
     board.Remove(t)
 for z in list(board.Zones()):
-    board.Remove(z)
+    board.RemoveNative(z)   # Remove() fails on zones in KiCad 10 (sets thisown on a bare SwigPyObject)
 
 pads_by_net = {}
 shapes = []
@@ -669,6 +669,9 @@ for it in range(12):
             for q in pads_by_net["/GND"]:
                 i, j = cell(q["x"], q["y"])
                 (src if in_c(P(q["x"], q["y"])) else goals).update({(l, i * NY + j) for l in q["layers"]})
+            if not src:   # a pour fragment with no GND pad or via in it: an island, nothing to join
+                print("  skipped a GND island:", [(board.GetLayerName(frags[n][0]), round(frags[n][2] / 1e12, 1)) for n in comps[c]])
+                continue
             own = own_maps("/GND")
             bt, vf = blocked_bytes(own, W_PWR)
             ci, cj = np.mean([divmod(k, NY) for _, k in src], axis=0)

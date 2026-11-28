@@ -17,11 +17,13 @@ Live JLC data, 2026-11-26. Prices per unit at the lowest break unless noted.
 |---|---|---|---|---|---|---|
 | U1 | 1 | ATmega328P-AU (TQFP-32) | C14877 | Promotional Extended | 36,556 | The board takes either chip with no KiCad change: pins 3 and 6 are wired GND and VCC, which on the 328PB are PE0/PE1 (firmware must leave them as inputs). Choose at JLC's BOM step by changing U1's part number to the 328PB (C132230, USD 1.46 at 10, Extended); likely 328PB at qty 10 |
 | SW1–SW8 | 8 | BZCN TSF002A05026A, 12×12 mm tactile, 260 gf, 5.0 mm tall (plunger 1.8 mm above the rim, 1.25 mm above the corner domes), 6.8 mm plunger, ≥ 30,000 cycles | C2888710 | Extended | 652 | USD 0.033. Every field of the part number is decoded by its datasheet. Packed loose (code A): check JLC will place it |
-| SWMODE | 1 | TS-1088-AR02016, 3.9×3 mm tactile, 1.6 N | C720477 | Basic | 715,648 | Mode button in the middle |
+| SWMODE, SWAUX | 2 | TS-1088-AR02016, 3.9×3 mm tactile, 1.6 N | C720477 | Basic | 715,648 | Mode (right) and aux (left, on SCK) buttons, between seats 1/2 and 8/7 |
 | BAT1 | 1 | Lian Xin XDCR-2032-603, CR2032 holder, top-loading | C7498148 | Extended | 32,265 | Plastic hooks one side, hooked metal contact the other. + face slightly recessed. USD 0.17 |
-| LED1A/B–LED8A/B | 16 | KT-0603R red LED, 0603 | C2286 | Basic | 8.6 M | One outside and one inside each button, between its pads |
+| LED1A/B–LED8A/B, LED0, LED9 | 18 | KT-0603R red LED, 0603 | C2286 | Basic | 8.6 M | One outside and one inside each button, between its pads; LED0/LED9 are the "0" and "9" digits by MODE and AUX |
 | RL1A/B–RL8A/B | 16 | 47 Ω 0603 | C23182 | Basic | not checked | One per LED (28 Nov: was 270 Ω C22966). See LED drive |
 | RLEDV | 1 | 10 Ω 0603 | C22859 | Basic | not checked | VCC to `LEDV`, the anode rail of all LEDs: shared, so the current falls as more seats light |
+| RL0, RL9 | 2 | 100 Ω 0603 | C22775 | Basic | not checked | Digit LEDs. 100 Ω keeps one lit digit under the LED's 40 mW on 5 V (see LED drive) |
+| RSCK, RMISO, RMOSI | 3 | 1 kΩ 0603 | C21190 | Basic | not checked | In series between the ISP holes and the MCU: limit the ESD-diode current from a 5 V programmer, and RSCK limits a programmer's SCK into a pressed AUX button to 5 mA |
 | RPROG | 1 | 47 Ω 0603 | C23182 | Basic | not checked | Programmer VCC (JISP pin 2, `VPROG`) to VCC: caps the LED current on 5 V; no effect on the cell |
 | RRST | 1 | 10 kΩ 0603 | C25804 | Basic | 40 M | RESET pull-up |
 | QBAT | 1 | AO3401A P-MOSFET, SOT-23 | C15127 | Basic | 1.06 M | Reverse-cell protection; gate tied to GND |
@@ -126,7 +128,12 @@ CR2032 − ── GND
   Cell figures from FDK CR2032 DS_935: ~3.0 V open circuit; 10 mA and 50 mA × 15 s pulse curves give ~10 Ω fresh, ~20 Ω at
   half capacity, ~35 Ω at 160 mAh; ratings 4 mA continuous, 20 mA pulse.
 - **Data lines from a 5 V programmer:** with an LED lit, VCC sits at 3.2–3.5 V behind RPROG while a 5 V programmer's idle data lines can
-  sit at 5 V, so the ESD diodes would conduct. Not settled: series resistors on the data lines, or a programmer that lets its lines float.
+  sit at 5 V, so the ESD diodes conduct. 1 kΩ in each of SCK, MISO, MOSI (RSCK, RMISO, RMOSI) holds that to about 1.5 mA. RESET has none:
+  the AVR's RESET pin has no clamp diode to VCC.
+- **Digits "0" and "9" (LED0/LED9, one LED each, 100 Ω):** a single LED with its own resistor still shares RLEDV, the cell and the pin,
+  so the same total current gives the same shared drop as a seat's pair. Double a seat LED's current (22 Ω) would be 13.7 mA on a fresh
+  cell but 27–33 mA and up to 74 mW on 5 V, over the LED's 25 mA / 40 mW (KT-0603R rev A.0, sec. 4). 100 Ω: 7.0 / 6.4 / 5.4 mA on a
+  fresh / half / 2/3-used cell (about one seat LED's brightness), 15.9–17.8 mA and at most 36.7 mW on 5 V.
 - **PWM:** software, 6-bit, about 500 Hz on Timer 2 (firmware). PWM sets the average only; it can't make anything brighter than 100%.
   The MCU's limits (40 mA per pin, 100 mA per VCC/GND pin, 100 mA per port group "under steady state") have no pulse rating, so
   they're treated as instantaneous.
@@ -173,16 +180,18 @@ within a category don't cross.
 | 7 | left, upper | PD1 (31) | PC3 (26) |
 | 8 | top left | PD0 (30) | PC2 (25) |
 
-- **Mode button:** PC0 (23), directly under the button.
+- **Mode button:** PC0 (23). **Aux button (SWAUX):** PB5/SCK (17), through nothing on the MCU side; RSCK sits between it and the ISP
+  hole, so a press while programming only loads the programmer's SCK with 1 kΩ. PB3/PB4 stay free (the 328PB's USART1 for debugging).
+- **Digit LEDs:** "0" on PD7 (11), "9" on PD4 (2): all 10 LED pins are on ports B and D (seat 2's button moved from PD7 to PC1 for this).
 - **ISP:** PB3 MOSI (15), PB4 MISO (16), PB5 SCK (17), PC6 RESET (29).
-- **Spare:** PD4 (2) and PD7 (11), kept for the "9" and "0" digit LEDs so all 10 LEDs sit on ports B and D (28 Nov: seat 2's
-  button moved from PD7 to PC1 for this). ADC6 (19), ADC7 (22). No-connect flags in the schematic.
+- **Spare:** ADC6 (19), ADC7 (22), no-connect flags in the schematic. Every other I/O pin is used. On the 328PB they are PE2/PE3
+  (full I/O with pull-up and wake); on the 328P analog input only (no digital in or out, no pull-up).
 - **Firmware (decided):** the LEDs use software PWM on Timer 2 (about 500 Hz) on both chips, so the hardware PWM pins
   aren't relied on and Timer 0 stays with Arduino's millis(). The clock is 4 MHz. See [`firmware/README.md`](firmware/README.md).
 - **Wake:** every I/O pin has a pin-change interrupt, so any button wakes it.
 - **Battery level:** the internal 1.1 V reference against AVCC; no pin needed.
 - **Nets on the board:** each seat's LED pin drives `LEDn`, which feeds two 47 Ω resistors to the two LED cathodes (`LEDnA_K` outside, `LEDnB_K` inside);
-  LED anodes are on `LEDV` (RLEDV from `VCC`). JISP pin 2 is `VPROG` (RPROG to `VCC`). Switch pads 1–2 are `BTNn`, pads 3–4 `GND`.
+  LED anodes are on `LEDV` (RLEDV from `VCC`). JISP pin 2 is `VPROG` (RPROG to `VCC`); pins 4–6 are `ISP_SCK`, `ISP_MISO`, `ISP_MOSI` (1 kΩ each to `SCK`, `MISO`, `MOSI`). Switch pads 1–2 are `BTNn`, pads 3–4 `GND`.
 
 ## Sleep and pocket behaviour
 
@@ -228,6 +237,14 @@ within a category don't cross.
   - GND is a pour on both sides. Every GND pad has its own via, and there's a 5 mm grid of stitching vias (kept off silkscreen).
   - Programming nets run on the bottom, dropping through under the chip body. Everything else is mostly on top.
   - Correct but autorouter-shaped: not symmetric, with some long detours (VCC especially). Tidy by hand in KiCad.
+  - **Second pass (28 Nov 2026)**, after the digit LEDs, AUX button, ISP resistors and part moves. Two hand fixes after it: U1 pin 5
+    (GND) now leaves downward to CBULK's GND pad and VCC joins pins 4 and 6 under the chip (the router had boxed pin 5 in);
+    40 duplicate GND segments from the router removed. The switch footprints declare pads 1-2 and 3-4 as jumper pad groups
+    (joined inside the switch), so SW1 pad 3's GND (with CAVCC/CAREF) reaches the rest through the switch.
+- **Courtyards (28 Nov 2026, `tools/courtyard.py`, board and library):** EasyEDA's body outline moved to F.Fab; each courtyard is
+  the union of pads and body grown by 0.2 mm (TQFP 0.3, header 0.5), so courtyards touch at JLC's minimum spacing
+  (chip-chip 0.4, QFP-chip 0.5). Not covered: QFP-SOT needs 1.0 mm (no SOT near U1). Tested: 0.30 mm chip-chip and 0.45 mm
+  chip-QFP both flag.
   - Copper picture: `pcb/route-copper.png` (local only), drawn by `tools/plot_copper.py`. Red/orange = top,
     blue/cyan = bottom, orange = VCC, pink = VBAT, white dots = vias.
 - **DRC** (`kicad-cli pcb drc --schematic-parity`): 0 unconnected, 0 clearance errors, 0 parity issues. It lists only silkscreen
