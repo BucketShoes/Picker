@@ -1,4 +1,4 @@
-"""Put the club logo (hardware/art/exiles-logo.png) on an existing board as filled silkscreen, replacing any logo
+"""Put the club logo (hardware/art/exiles-logo-hires.jpg) on an existing board as filled silkscreen, replacing any logo
 already in the given area. Run with KiCad 10's Python, with KiCad closed (or reload the board after):
 
     "C:/Program Files/KiCad/10.0/bin/python.exe" hardware/pcb/tools/silk_logo.py <F|B> <cx> <cy> <height> [--text]
@@ -12,7 +12,8 @@ import pcbnew
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PCB = os.path.join(os.path.dirname(HERE), "picker-box.kicad_pcb")
-PNG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "art", "exiles-logo.png")
+PNG = os.path.join(os.path.dirname(os.path.dirname(HERE)), "art", "exiles-logo-hires.jpg")
+MIN_SPECK = 0.02                # mm2: drop silk islands and holes smaller than this (JPEG noise)
 OX = OY = 100.0
 mm = pcbnew.FromMM
 
@@ -50,10 +51,13 @@ def logo_polys(board, layer, cx, cy, height, with_text, mirror):
     sps.Simplify()
     out = []
     for i in range(sps.OutlineCount()):
+        if sps.Outline(i).Area() / 1e12 < MIN_SPECK:
+            continue
         one = pcbnew.SHAPE_POLY_SET()
         one.AddOutline(sps.Outline(i))
         for j in range(sps.HoleCount(i)):
-            one.AddHole(sps.Hole(i, j))
+            if sps.Hole(i, j).Area() / 1e12 >= MIN_SPECK:
+                one.AddHole(sps.Hole(i, j))
         s = pcbnew.PCB_SHAPE(board, pcbnew.SHAPE_T_POLY)
         s.SetLayer(layer); s.SetPolyShape(one); s.SetFilled(True); s.SetWidth(0)
         out.append(s)
