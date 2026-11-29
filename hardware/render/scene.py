@@ -6,7 +6,7 @@ from bpy_extras.object_utils import world_to_camera_view
 from mathutils import Vector
 
 args = sys.argv[sys.argv.index("--") + 1:]
-GLB, OUT, MODE = args[0], args[1], args[2]      # MODE: site | movie | blend
+GLB, OUT, MODE = args[0], args[1], args[2]      # MODE: site | back | movie | blend
 VIEWS = args[3] if len(args) > 3 else "all"
 LAYERS = args[4] if len(args) > 4 else "all"
 SAMPLES = int(args[5]) if len(args) > 5 else 512
@@ -54,6 +54,75 @@ mx = Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts)
 root.location -= Vector(((mn.x + mx.x) / 2, (mn.y + mx.y) / 2, mn.z))
 bpy.context.view_layer.update()
 
+def bottom_mask_fix():
+    """KiCad 10's GLB export loses the bottom mask when B.Mask has drawn polygons (the art's openings): 0.3 mm^2
+    instead of the whole board. Export the board again without them, take that bottom mask, cut the openings in."""
+    import re, subprocess, bmesh
+    pcb = os.environ.get("PCB", os.path.join(os.path.dirname(os.path.abspath(GLB)), "..", "pcb", "picker-box.kicad_pcb"))
+    t = open(pcb, encoding="utf-8").read()
+    item = r"\n\t\((gr_\w+)\n.*?\n\t\)(?=\n)"
+    holes, edge = [], []
+    def strip(m):
+        if m.group(1) == "gr_poly" and '(layer "B.Mask")' in m.group(0):
+            holes.append([(float(a), float(b)) for a, b in re.findall(r"\(xy ([-\d.]+) ([-\d.]+)\)", m.group(0))])
+            return ""
+        if '(layer "Edge.Cuts")' in m.group(0):
+            edge.extend((float(a), float(b)) for a, b in re.findall(r"\((?:start|end|mid|xy) ([-\d.]+) ([-\d.]+)\)", m.group(0)))
+        return m.group(0)
+    t = re.sub(item, strip, t, flags=re.S)
+    if not holes:
+        return
+    # Drills of plated pads (the JISP header): the export leaves tented pads' mask whole over the hole, a real board doesn't.
+    for fp in re.findall(r"\n\t\(footprint .*?\n\t\)(?=\n)", t, re.S):
+        fa = [float(v) for v in re.search(r"\n\t\t\(at ([-\d. ]+)\)", fp).group(1).split()]
+        r = math.radians(fa[2] if len(fa) > 2 else 0)
+        for px, py, d in re.findall(r'\(pad "[^"]*" thru_hole .*?\(at ([-\d.]+) ([-\d.]+).*?\(drill ([\d.]+)', fp, re.S):
+            px, py, d = float(px), float(py), float(d)
+            x, y = fa[0] + px * math.cos(r) + py * math.sin(r), fa[1] - px * math.sin(r) + py * math.cos(r)
+            holes.append([(x + d / 2 * math.cos(a * math.pi / 16), y + d / 2 * math.sin(a * math.pi / 16)) for a in range(32)])
+    tmp_pcb, tmp_glb = os.path.join(OUT, "_nomaskart.kicad_pcb"), os.path.join(OUT, "_nomaskart.glb")
+    open(tmp_pcb, "w", encoding="utf-8").write(t)
+    subprocess.run([os.environ.get("KICAD_CLI", "kicad-cli"), "pcb", "export", "glb", "-f", "--include-soldermask", "-o", tmp_glb, tmp_pcb], check=True)
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=tmp_glb)
+    new = [o for o in bpy.data.objects if o not in before]
+    for o in new:
+        if o.parent is None: o.location = root.location   # same export frame, same recentre
+    bpy.context.view_layer.update()
+    zc = lambda o: sum((o.matrix_world @ Vector(v)).z for v in o.bound_box) / 8
+    src = [o for o in new if o.type == "MESH" and o.name.startswith("=>") and abs(base(o.data.materials[0])[0] - 0.1) < 0.01
+           and abs(base(o.data.materials[0])[2] - 0.166) < 0.01 and zc(o) < 0.0008][0]
+    dst = [o for o in mask if zc(o) < 0.0008][0]
+    me = src.data.copy(); me.transform(dst.matrix_world.inverted() @ src.matrix_world)
+    dst.data = me
+    for o in new: bpy.data.objects.remove(o)
+    # The openings as prisms through the mask (pcb mm, y down -> board centre at the origin, m, y up).
+    cx, cy = (min(p[0] for p in edge) + max(p[0] for p in edge)) / 2, (min(p[1] for p in edge) + max(p[1] for p in edge)) / 2
+    bm = bmesh.new()
+    for poly in holes:
+        lo = [bm.verts.new(((x - cx) / 1000, -(y - cy) / 1000, -0.0003)) for x, y in poly]
+        hi = [bm.verts.new(((x - cx) / 1000, -(y - cy) / 1000, 0.0003)) for x, y in poly]
+        bm.faces.new(lo); bm.faces.new(hi[::-1])
+        for i in range(len(poly)):
+            j = (i + 1) % len(poly)
+            bm.faces.new((lo[i], lo[j], hi[j], hi[i]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    cut = bpy.data.objects.new("mask_openings", bpy.data.meshes.new("mask_openings")); bm.to_mesh(cut.data); bm.free()
+    sc.collection.objects.link(cut)
+    # A solid (20 um) mask so the exact boolean has a closed mesh to cut.
+    bpy.context.view_layer.objects.active = dst
+    sol = dst.modifiers.new("solid", "SOLIDIFY"); sol.thickness = 0.00002
+    bpy.ops.object.modifier_apply(modifier=sol.name)
+    bm = bmesh.new(); bm.from_mesh(dst.data); bmesh.ops.recalc_face_normals(bm, faces=bm.faces); bm.to_mesh(dst.data); bm.free()
+    b = dst.modifiers.new("open", "BOOLEAN"); b.operation = "DIFFERENCE"; b.solver = "EXACT"; b.object = cut
+    b.use_self = b.use_hole_tolerant = True   # the openings overlap each other
+    bpy.ops.object.modifier_apply(modifier=b.name)
+    bpy.data.objects.remove(cut)
+    print(f"bottom mask: {len(holes)} openings and drills cut")
+
+if MODE == "back":
+    bottom_mask_fix()
+
 # --- materials ----------------------------------------------------------------------------------------------------
 def principled(name, color, metal=0.0, rough=0.5, alpha=1.0, coat=0.0, sss=0.0, sss_r=(1, 1, 1), trans=0.0, ior=1.5):
     m = bpy.data.materials.new(name)
@@ -81,8 +150,9 @@ board_body.data.materials[0] = M_FR4
 for o in mask: o.data.materials[0] = M_MASK
 for o in silk: o.data.materials[0] = M_SILK
 for o in copper: o.data.materials[0] = M_HASL
-for o in mask + silk:   # lift flat films clear of the copper surface to avoid z-fighting
-    o.location.z += 0.00002 if o in mask else 0.00004
+for o in mask + silk:   # lift flat films clear of the copper surface to avoid z-fighting (bottom films: down)
+    zc = sum((o.matrix_world @ Vector(v)).z for v in o.bound_box) / 8
+    o.location.z += (0.00002 if o in mask else 0.00004) * (1 if zc > 0.0008 else -1)
 
 # Component materials: keep colours, fix the importer's metallic=1/rough=1.
 for m in list(bpy.data.materials):
@@ -270,6 +340,27 @@ if MODE == "site":
     sc.render.resolution_x, sc.render.resolution_y = 1000, 2000
     views = {"site": cam("site", -90, 65, 0.6)}
     render_layers(views, pick(VIEWS, views), pick(LAYERS, LAYER_NAMES))
+
+elif MODE == "back":
+    # The back, for the website's flip (AUX): the same camera as the site view, then the board turned over about its
+    # long (y) axis, as a hand would flip it, lying face down level with its tallest part (the cell holder). Room light only.
+    sc.render.resolution_x, sc.render.resolution_y = 1000, 2000
+    c = cam("back", -90, 65, 0.6)
+    bpy.context.view_layer.update()
+    top = max((o.matrix_world @ Vector(v)).z for o in bpy.data.objects if o.type == "MESH" and o is not table for v in o.bound_box)
+    piv = bpy.data.objects.new("flip", None); sc.collection.objects.link(piv)
+    for o in (root, cell): o.parent = piv
+    piv.rotation_euler = (0, math.pi, 0); piv.location.z = top
+    sc.camera = c; place_light(c.data["az"]); bpy.context.view_layer.update()
+    pr = lambda p: [round(v, 4) for v in (world_to_camera_view(sc, c, p).x, 1 - world_to_camera_view(sc, c, p).y)]
+    json.dump({"board": [pr(Vector((p.x, p.y, top))) for p in (BOARD[1], BOARD[3], BOARD[2], BOARD[0])],
+               "size": [sc.render.resolution_x, sc.render.resolution_y]}, open(os.path.join(OUT, "back.json"), "w"))
+    sc.render.image_settings.file_format = "OPEN_EXR"
+    sc.render.image_settings.color_depth = "16"; sc.render.image_settings.exr_codec = "DWAA"
+    set_layer("room")
+    sc.render.filepath = os.path.join(OUT, "back_room.exr")
+    bpy.ops.render.render(write_still=True)
+    print("WROTE", sc.render.filepath)
 
 else:
     # Movie / interactive file. Scene custom properties drive the lights, so they can be changed in Blender:

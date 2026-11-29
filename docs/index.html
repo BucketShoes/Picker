@@ -36,14 +36,15 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #lines { position: absolute; pointer-events: none; overflow: visible; }
 #lines path { fill: rgba(255,255,255,0); stroke: rgba(255,255,255,.18); stroke-width: 1; stroke-linejoin: round; transition: stroke .2s, fill .2s; }
 #lines path.on { stroke: rgba(255,255,255,.45); fill: rgba(255,255,255,.05); }
+#lines { transition: opacity .25s; }
+#lines.back { opacity: 0; }
 #mode, #room, #aux {
   position: absolute; display: grid; place-items: end center; padding: 0 0 4px; box-sizing: border-box; margin: 0;
   border: 1px dashed rgba(255,255,255,.32); border-radius: 10px; background: rgba(18,14,22,.18);
   color: transparent; font: 500 10px/1 var(--display); letter-spacing: .16em; text-decoration: none; cursor: pointer;
   touch-action: pan-y; z-index: 2;
 }
-#aux { cursor: default; }
-#mode:focus-visible, #room:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+#mode:focus-visible, #room:focus-visible, #aux:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .status {
   position: absolute; left: 0; right: 0; text-align: center; pointer-events: none;
   padding: 0 max(16px, env(safe-area-inset-left, 0px)); font-size: 1.05rem; font-weight: 500;
@@ -80,7 +81,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <canvas id="cv" aria-label="The picker box"></canvas>
   <svg id="lines" aria-hidden="true"></svg>
   <div id="grid" aria-label="Seats: hold one each"></div>
-  <div id="aux" aria-hidden="true"></div>
+  <div id="aux" role="button" tabindex="0" aria-label="AUX: turn the board over"></div>
   <a id="mode" href="classic.html" aria-label="MODE: switch to the classic picker">MODE</a>
   <button id="room" type="button" aria-label="Logo: switch the room between office light and dark">ROOM</button>
   <div id="live" class="status">Loading the board&hellip;</div>
@@ -89,7 +90,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 
 <section class="settings">
   <h2>Picker box</h2>
-  <p>A render of the club's picker board. Everyone holds a button; 3 seconds after the last change a light runs round the held seats and stops on who goes first. MODE switches to the classic picker, where anyone can tap anywhere.</p>
+  <p>A render of the club's picker board. Everyone holds a button; 3 seconds after the last change a light runs round the held seats and stops on who goes first. MODE switches to the classic picker, where anyone can tap anywhere. AUX turns the board over to show the back.</p>
 
   <div class="group">
     <div class="label">Room light</div>
@@ -160,6 +161,23 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
         return t; }) }));
     cache[v].catch(() => delete cache[v]);
     return cache[v];
+  }
+  // The back (AUX turns the board over): one image, lit by the room only; same texture setup as the front.
+  let backP = null, backV = null, showBack = false, flipping = false;
+  function loadBack() {
+    if (!backP) {
+      backP = Promise.all([fetch("board/back.json").then(r => { if (!r.ok) throw new Error("meta"); return r.json(); }),
+        new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = "board/back_room.webp"; })])
+        .then(([meta, im]) => {
+          const t = gl.createTexture(); gl.bindTexture(gl.TEXTURE_2D, t);
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB, gl.RGB, gl.UNSIGNED_BYTE, im);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE); gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          backV = { meta, tex: t, rect: [0, 0, 1, 1] }; layout(); return backV;
+        });
+      backP.catch(() => { backP = null; });
+    }
+    return backP;
   }
 
   // ---- layout ------------------------------------------------------------------------------------------------------
@@ -250,12 +268,17 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     Object.assign(roomEl.style, { left: gridBox.x + logoBox.x + "px", top: gridBox.y + logoBox.y + "px", width: logoBox.w + "px", height: logoBox.h + "px" });
     drawCells();
     if (!cur) return;
-    const [iw, ih] = cur.meta.size, q = cur.meta.board;
-    const bx0 = Math.min(...q.map(p => p[0])) * iw, bx1 = Math.max(...q.map(p => p[0])) * iw;
-    const by0 = Math.min(...q.map(p => p[1])) * ih, by1 = Math.max(...q.map(p => p[1])) * ih;
-    const s = Math.min(gw / (bx1 - bx0), gh / (by1 - by0));
-    const ox = W / 2 - (bx0 + bx1) / 2 * s, oy = gridBox.y + gh / 2 - (by0 + by1) / 2 * s;
-    imgRect = [ox / W, oy / H, iw * s / W, ih * s / H];
+    // The image placed so its board outline fills the grid's board box (front and back each by their own outline).
+    const rectFor = meta => {
+      const [iw, ih] = meta.size, q = meta.board;
+      const bx0 = Math.min(...q.map(p => p[0])) * iw, bx1 = Math.max(...q.map(p => p[0])) * iw;
+      const by0 = Math.min(...q.map(p => p[1])) * ih, by1 = Math.max(...q.map(p => p[1])) * ih;
+      const s = Math.min(gw / (bx1 - bx0), gh / (by1 - by0));
+      const ox = W / 2 - (bx0 + bx1) / 2 * s, oy = gridBox.y + gh / 2 - (by0 + by1) / 2 * s;
+      return [ox / W, oy / H, iw * s / W, ih * s / H];
+    };
+    imgRect = rectFor(cur.meta);
+    if (backV) backV.rect = rectFor(backV.meta);
     draw();
   }
   addEventListener("resize", layout);
@@ -267,12 +290,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     if (!cur) return;
     gl.viewport(0, 0, cv.width, cv.height);
     gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT);
-    for (let i = 0; i < NL; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, cur.tex[i]); }
+    const back = showBack && backV;
+    for (let i = 0; i < NL; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, back && i === 0 ? backV.tex : cur.tex[i]); }
     const ledScale = BOARD_MCD / RENDER_MCD;
-    gl.uniform1fv(uK, new Float32Array([opt.lux / RENDER_LUX, ...led.slice(1).map(d => d / 63 * ledScale)]));
+    gl.uniform1fv(uK, new Float32Array([opt.lux / RENDER_LUX, ...led.slice(1).map(d => back ? 0 : d / 63 * ledScale)]));
     // Eyes adapt: the room always looks about normal; the LEDs look brighter in the dark and fade out in sunlight.
     gl.uniform1f(uEx, RENDER_LUX / Math.max(opt.lux, 15));
-    gl.uniform4fv(uRect, new Float32Array(imgRect));
+    gl.uniform4fv(uRect, new Float32Array(back ? backV.rect : imgRect));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
@@ -294,7 +318,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     for (const s in cells) cells[s].classList.toggle("on", heldSet().has(+s));
     requestWake();
   }
-  gridEl.addEventListener("pointerdown", e => { e.preventDefault(); ptr.set(e.pointerId, seatAt(e.clientX, e.clientY)); changed(); });
+  gridEl.addEventListener("pointerdown", e => { e.preventDefault(); if (showBack || flipping) return; ptr.set(e.pointerId, seatAt(e.clientX, e.clientY)); changed(); });
   addEventListener("pointermove", e => { if (!ptr.has(e.pointerId)) return; const s = seatAt(e.clientX, e.clientY); if (s !== ptr.get(e.pointerId)) { ptr.set(e.pointerId, s); changed(); } });
   const up = e => { if (ptr.delete(e.pointerId)) changed(); };
   addEventListener("pointerup", up); addEventListener("pointercancel", up);
@@ -307,6 +331,29 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     el.addEventListener("contextmenu", e => e.preventDefault());
   }
   addEventListener("pageshow", () => digits.clear());   // back from the classic page with MODE still lit
+
+  // AUX turns the board over (about its long side, as the back was rendered) and back again. The back has no seats.
+  const hintFront = hint.innerHTML;
+  async function flip() {
+    if (flipping) return;
+    flipping = true;
+    try { await loadBack(); } catch { flipping = false; return; }
+    const dir = showBack ? -1 : 1, p = `perspective(${Math.round(Math.max(W, H) * 1.6)}px)`;
+    const half = (a, b, easing) => cv.animate([{ transform: `${p} rotateY(${a}deg)` }, { transform: `${p} rotateY(${b}deg)` }],
+      { duration: 280, easing, fill: "forwards" }).finished;
+    await half(0, 90 * dir, "ease-in");
+    showBack = !showBack;
+    ptr.clear(); changed(); state = "wait"; mustRelease = false;
+    linesEl.classList.toggle("back", showBack);
+    auxEl.setAttribute("aria-label", showBack ? "AUX: turn the board back over" : "AUX: turn the board over");
+    hint.innerHTML = showBack ? "The back of the board &middot; AUX turns it over again" : hintFront;
+    draw();
+    await half(-90 * dir, 0, "ease-out");
+    cv.getAnimations().forEach(a => a.cancel());
+    flipping = false;
+  }
+  auxEl.addEventListener("click", flip);
+  auxEl.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
 
   let wakeLock = null;
   async function requestWake() {
@@ -382,7 +429,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   roomEl.addEventListener("click", () => { opt.lux = opt.lux >= 50 ? 2 : 500; store.set("lux", opt.lux); syncLux(); draw(); });
 
   layout();
-  loadView(VIEW).then(r => { cur = r; layout(); setLive(""); requestAnimationFrame(tick); })
+  loadView(VIEW).then(r => { cur = r; layout(); setLive(""); requestAnimationFrame(tick); loadBack().catch(() => {}); })
     .catch(() => location.replace("classic.html"));   // board images missing: fall back to the classic picker
 })();
 </script>
