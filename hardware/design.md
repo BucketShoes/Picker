@@ -246,10 +246,14 @@ within a category don't cross.
 - **Renders:** the main switches use the hand-made model; everything else is EasyEDA's.
 
 ## Open
-1. 328P or 328PB: chosen at JLC's BOM step, no KiCad change (likely 328PB at qty 10).
+1. 328P or 328PB: the board now defaults to the 328PB (C132230, 29 Nov); either fits with no KiCad change.
 2. **Tentacles on the back:** test versions of several layer styles are on the board (see the board's tentacle groups);
    pick one and delete the rest before ordering. Not done, optional: shift the corner numbers 1, 4, 5 and 8 together if any
    crowd their LED; move the seat 2 and 7 resistor pairs up so the far LED's track doesn't double back.
+   **Clean-up list (29 Nov, maybe; the board may be ordered as it is):** copper edge revealed where silk was removed in the
+   top-right; silk dots inside top-right and bottom-right suckers; vias in the art for forced copper; vias in the top-right
+   tentacle (BTN7 at 107.1/108.5, 119.1 and the MISO track touch its GND outline copper: move them off, the art isn't cut
+   round them).
 3. Programmer: an ESP32-C6 the user already has, wired on a breadboard to the ISP holes at 3.3 V (cell out). Either as a USB ISP bridge, or
    storing the image and flashing it itself (handy for updates on site). Framework: see 4.
    **When the boards arrive** (27 Nov 2026 plan): try an existing ESP32 project before writing one. None was found tested
@@ -270,5 +274,6 @@ within a category don't cross.
    - Other games (e.g. Simon) may run at full power, but sleep when the game ends or after about 10 min idle.
    - **First version written** in [`firmware/`](firmware) (27 Nov 2026): the turn picker (always the mode on wake), MODE for Simon,
      power-down sleep with the stuck-button handling above. Builds for both chips; not yet run on hardware.
-5. **JLC dry run:** done 26 Nov. Redo it before ordering: since then the BOM has gained the digit LEDs, their resistors, the
-   AUX switch and the ISP resistors, and the footprints have new courtyards.
+5. **JLC dry run:** done 26 Nov; it showed the BOM goes through Economic PCBA (a few Extended parts, all simple ones). The
+   ordering flow only checks the BOM and part placement against footprints, never the copper; parts it misses can be
+   added after the boards ship. Not repeated.

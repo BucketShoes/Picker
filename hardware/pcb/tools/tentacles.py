@@ -422,22 +422,10 @@ def shapes(b, polys, layer, net=None):
     return out
 
 
-def other_copper(b, net):
-    """Every non-`net` copper item on B.Cu, grown by POUR_CLEAR: what the GND art must stay clear of."""
-    s = pcbnew.SHAPE_POLY_SET()
-    items = [t for t in b.GetTracks()] + [p for f in b.GetFootprints() for p in f.Pads()]
-    for it in items:
-        if it.IsOnLayer(pcbnew.B_Cu) and it.GetNetCode() != net.GetNetCode():
-            it.TransformShapeToPolygon(s, pcbnew.B_Cu, mm(POUR_CLEAR), mm(0.005), pcbnew.ERROR_OUTSIDE)
-    s.Simplify()
-    return s
-
-
-def gnd_shapes(b, polys, net, others):
-    """GND copper with the other nets' copper (grown by the clearance) cut out, so it never shorts them."""
+def gnd_shapes(b, polys, net):
+    """GND copper, as drawn: nothing is cut out for other nets' copper (vias and tracks are moved off it instead)."""
     ps = poly_set(polys)
     ps.Simplify()
-    ps.BooleanSubtract(others)
     out = []
     for i in range(ps.OutlineCount()):
         one = pcbnew.SHAPE_POLY_SET()
@@ -486,7 +474,6 @@ def main():
         if g.GetName().startswith("Tentacle"):
             b.RemoveNative(g)
     gnd = b.FindNet("/GND")
-    others = other_copper(b, gnd)
     for corner in PIECES:
         v = vectors(corner); n = 0
         n += group(b, f"Tentacle {corner} silhouette cut from the pour B.Cu", keepout(b, v["silhouette"]))
@@ -494,7 +481,7 @@ def main():
                         ("pads_mask", pcbnew.B_Mask), ("outline_silk", pcbnew.B_SilkS)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)}", shapes(b, v[el], lay))
         n += group(b, f"Tentacle {corner} gnd_cu B.Cu (GND: outline and art touching it)",
-                   gnd_shapes(b, v["gnd_cu"], gnd, others))
+                   gnd_shapes(b, v["gnd_cu"], gnd))
         for el, lay in (("body", pcbnew.User_1), ("ridge_silk", pcbnew.Eco1_User)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)} (spare)", shapes(b, v[el], lay))
         print(f"{corner}: {n} items; " + ", ".join(f"{k} {len(p)}" for k, p in v.items()))
