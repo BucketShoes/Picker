@@ -59,8 +59,8 @@ CLOSE = 5                          # art px: lines narrower than ~2x this are cl
 SIMPLIFY = 0.35                    # work px (~6 um): contour simplification tolerance
 MIN_LOOP = 0.02                    # mm2: drop loops (islands, holes) smaller than this: JPEG specks (automatic
                                     # classification only; a hand-painted map is traced as painted)
-POUR_CLEAR = 0.25                  # mm: the GND pour's clearance (checked against the zone): the art's copper stops
-                                    # this far inside the silhouette, so the pour runs right up to the outline
+POUR_CLEAR = 0.25                  # mm: the GND pour's clearance (only checked against the zone, as a reminder)
+ART_INSET = 0.01                   # mm: the art's copper stops this far inside the silhouette (rounds up to one work px)
 DARK, LIGHT = np.array([96, 0, 96]), np.array([144, 32, 144])   # tentacle and background purple in the art
 mm = pcbnew.FromMM
 
@@ -264,7 +264,7 @@ def elements(corner):
     sw = SILK / SCALE * UP
     # (not along the board edge, where the art's frame cuts the arms: it stops just short of it)
     outline = ((sil & ~grow(sil, -round(sw))) & board_mask(corner, u0, v0, sil.shape, 0.5 + SILK + 0.1)) | thin(edge, sw)
-    inner = grow(sil, -int(np.ceil((POUR_CLEAR + 0.03) / SCALE * UP)))   # (+ a little for the tracer's smoothing)
+    inner = grow(sil, -int(np.ceil(ART_INSET / SCALE * UP)))
     rings, stripes, ridge = rings & inner, stripes & inner, ridge & inner
     return {"body": body, "pads": pads, "rings": rings, "stripes": stripes, "ridge": ridge, "edge": edge,
             "ridge_silk": thin(ridge, sw), "outline_silk": outline, "dark": body | pads,
@@ -427,7 +427,7 @@ def group(b, name, items):
 def main():
     b = pcbnew.LoadBoard(PCB)
     for z in b.Zones():
-        if not z.GetIsRuleArea() and z.GetNetname() == "GND" and z.GetLocalClearance() is not None                 and abs(pcbnew.ToMM(z.GetLocalClearance()) - POUR_CLEAR) > 1e-6:
+        if not z.GetIsRuleArea() and z.GetNetname().endswith("GND") and z.GetLocalClearance() is not None                 and abs(pcbnew.ToMM(z.GetLocalClearance()) - POUR_CLEAR) > 1e-6:
             print(f"warning: GND zone clearance {pcbnew.ToMM(z.GetLocalClearance())} mm, POUR_CLEAR {POUR_CLEAR} mm")
     for it in list(b.GetDrawings()) + list(b.Zones()):       # previous run (group.GetItems() fails on zones)
         g = it.GetParentGroup()
