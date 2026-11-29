@@ -15,7 +15,7 @@ Live JLC data, 2026-11-26. Prices per unit at the lowest break unless noted.
 
 | Ref | Qty | Part | LCSC | JLC type | Stock | Notes |
 |---|---|---|---|---|---|---|
-| U1 | 1 | ATmega328P-AU (TQFP-32) | C14877 | Promotional Extended | 36,556 | The board takes either chip with no KiCad change: pins 3 and 6 are wired GND and VCC, which on the 328PB are PE0/PE1 (firmware must leave them as inputs). Choose at JLC's BOM step by changing U1's part number to the 328PB (C132230, USD 1.46 at 10, Extended); likely 328PB at qty 10 |
+| U1 | 1 | ATmega328PB-AU (TQFP-32) | C132230 | Extended | not checked | Default since 29 Nov (USD 1.46 at 10 when last looked up). The board takes either chip with no KiCad change: pins 3 and 6 are wired GND and VCC, which on the 328PB are PE0/PE1 (firmware must leave them as inputs). The 328P-AU is C14877 (Promotional Extended, 36,556 then) |
 | SW1–SW8 | 8 | BZCN TSF002A05026A, 12×12 mm tactile, 260 gf, 5.0 mm tall (plunger 1.8 mm above the rim, 1.25 mm above the corner domes), 6.8 mm plunger, ≥ 30,000 cycles | C2888710 | Extended | 652 | USD 0.033. Every field of the part number is decoded by its datasheet. Packed loose (code A): check JLC will place it |
 | SWMODE, SWAUX | 2 | TS-1088-AR02016, 3.9×3 mm tactile, 1.6 N | C720477 | Basic | 715,648 | Mode (right) and aux (left, on SCK) buttons, between seats 1/2 and 8/7 |
 | BAT1 | 1 | Lian Xin XDCR-2032-603, CR2032 holder, top-loading | C7498148 | Extended | 32,265 | Plastic hooks one side, hooked metal contact the other. + face slightly recessed. USD 0.17 |

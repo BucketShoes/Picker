@@ -7019,7 +7019,7 @@
 				)
 			)
 		)
-		(property "Value" "ATmega328P-AU"
+		(property "Value" "ATmega328PB-AU"
 			(at 60.96 123.19 0)
 			(show_name no)
 			(do_not_autoplace no)
@@ -7061,7 +7061,7 @@
 				)
 			)
 		)
-		(property "LCSC Part #" "C14877"
+		(property "LCSC Part #" "C132230"
 			(at 60.96 101.6 0)
 			(hide yes)
 			(show_name no)
