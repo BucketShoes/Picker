@@ -151,6 +151,19 @@ def skeleton(m):
             return a[1:-1, 1:-1].astype(bool)
 
 
+def reach(seed, allowed):
+    """The parts of `allowed` connected (4-way) to `seed`."""
+    r = seed & allowed
+    while True:
+        g = r.copy()
+        for _ in range(16):
+            g[1:] |= g[:-1]; g[:-1] |= g[1:]; g[:, 1:] |= g[:, :-1]; g[:, :-1] |= g[:, 1:]
+            g &= allowed
+        if (g == r).all():
+            return r
+        r = g
+
+
 def thin(m, width_px):
     """A mask redrawn as its centre line at a fixed width."""
     return grow(skeleton(m), max(1, round(width_px / 2))) & grow(m, max(1, round(width_px / 2))) if m.any() else m
@@ -266,7 +279,13 @@ def elements(corner):
     outline = ((sil & ~grow(sil, -round(sw))) & board_mask(corner, u0, v0, sil.shape, 0.5 + SILK + 0.1)) | thin(edge, sw)
     inner = grow(sil, -int(np.ceil(ART_INSET / SCALE * UP)))
     rings, stripes, ridge = rings & inner, stripes & inner, ridge & inner
-    return {"body": body, "pads": pads, "rings": rings, "stripes": stripes, "ridge": ridge, "edge": edge,
+    # the outline is also copper on GND, so the pour (GND) runs right up to it; art copper touching it joins GND too
+    gnd = reach(outline, rings | stripes | ridge | outline)
+    # traced as one shape (so its pieces can't come apart in the smoothing), reaching 2 px past the silhouette into
+    # the pour so it always overlaps it
+    gnd_cu = gnd | (grow(outline, 2) & ~sil)
+    return {"body": body, "pads": pads, "edge": edge, "gnd_cu": gnd_cu,
+            "rings": rings & ~gnd, "stripes": stripes & ~gnd, "ridge": ridge & ~gnd,
             "ridge_silk": thin(ridge, sw), "outline_silk": outline, "dark": body | pads,
             # mask openings stop where the outline silk starts, so the outline runs on unbroken past edge suckers
             "pads_mask": pads & ~outline, "rings_mask": rings & ~outline, "silhouette": sil}, (u0, v0)
@@ -392,11 +411,41 @@ def poly_set(polys):
     return s
 
 
-def shapes(b, polys, layer):
+def shapes(b, polys, layer, net=None):
     out = []
     for p in polys:
         s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_POLY)
         s.SetLayer(layer); s.SetPolyShape(poly_set([p])); s.SetFilled(True); s.SetWidth(0)
+        if net:
+            s.SetNet(net)
+        out.append(s)
+    return out
+
+
+def other_copper(b, net):
+    """Every non-`net` copper item on B.Cu, grown by POUR_CLEAR: what the GND art must stay clear of."""
+    s = pcbnew.SHAPE_POLY_SET()
+    items = [t for t in b.GetTracks()] + [p for f in b.GetFootprints() for p in f.Pads()]
+    for it in items:
+        if it.IsOnLayer(pcbnew.B_Cu) and it.GetNetCode() != net.GetNetCode():
+            it.TransformShapeToPolygon(s, pcbnew.B_Cu, mm(POUR_CLEAR), mm(0.005), pcbnew.ERROR_OUTSIDE)
+    s.Simplify()
+    return s
+
+
+def gnd_shapes(b, polys, net, others):
+    """GND copper with the other nets' copper (grown by the clearance) cut out, so it never shorts them."""
+    ps = poly_set(polys)
+    ps.Simplify()
+    ps.BooleanSubtract(others)
+    out = []
+    for i in range(ps.OutlineCount()):
+        one = pcbnew.SHAPE_POLY_SET()
+        one.AddOutline(ps.Outline(i))
+        for j in range(ps.HoleCount(i)):
+            one.AddHole(ps.Hole(i, j))
+        s = pcbnew.PCB_SHAPE(b, pcbnew.SHAPE_T_POLY)
+        s.SetLayer(pcbnew.B_Cu); s.SetPolyShape(one); s.SetFilled(True); s.SetWidth(0); s.SetNet(net)
         out.append(s)
     return out
 
@@ -436,12 +485,16 @@ def main():
     for g in list(b.Groups()):
         if g.GetName().startswith("Tentacle"):
             b.RemoveNative(g)
+    gnd = b.FindNet("/GND")
+    others = other_copper(b, gnd)
     for corner in PIECES:
         v = vectors(corner); n = 0
         n += group(b, f"Tentacle {corner} silhouette cut from the pour B.Cu", keepout(b, v["silhouette"]))
         for el, lay in (("rings", pcbnew.B_Cu), ("rings_mask", pcbnew.B_Mask), ("stripes", pcbnew.B_Cu), ("ridge", pcbnew.B_Cu),
                         ("pads_mask", pcbnew.B_Mask), ("outline_silk", pcbnew.B_SilkS)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)}", shapes(b, v[el], lay))
+        n += group(b, f"Tentacle {corner} gnd_cu B.Cu (GND: outline and art touching it)",
+                   gnd_shapes(b, v["gnd_cu"], gnd, others))
         for el, lay in (("body", pcbnew.User_1), ("ridge_silk", pcbnew.Eco1_User)):
             n += group(b, f"Tentacle {corner} {el} {pcbnew.LayerName(lay)} (spare)", shapes(b, v[el], lay))
         print(f"{corner}: {n} items; " + ", ".join(f"{k} {len(p)}" for k, p in v.items()))
