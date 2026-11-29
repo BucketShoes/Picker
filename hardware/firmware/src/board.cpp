@@ -34,7 +34,7 @@ void board_init() {
 uint16_t btn_raw() {
     uint8_t b = ~PINB, c = ~PINC, d = ~PIND;
     uint16_t m = 0;
-    for (uint8_t i = 0; i <= SEATS; i++)
+    for (uint8_t i = 0; i < BUTTONS; i++)
         if ((b & BTN_B[i]) | (c & BTN_C[i]) | (d & BTN_D[i]))
             m |= 1u << i;
     return m;
@@ -42,7 +42,7 @@ uint16_t btn_raw() {
 
 void btn_port_masks(uint16_t m, uint8_t *b, uint8_t *c, uint8_t *d) {
     *b = *c = *d = 0;
-    for (uint8_t i = 0; i <= SEATS; i++)
+    for (uint8_t i = 0; i < BUTTONS; i++)
         if (m & (1u << i)) {
             *b |= BTN_B[i];
             *c |= BTN_C[i];

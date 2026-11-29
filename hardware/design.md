@@ -134,7 +134,7 @@ CR2032 − ── GND
   so the same total current gives the same shared drop as a seat's pair. Double a seat LED's current (22 Ω) would be 13.7 mA on a fresh
   cell but 27–33 mA and up to 74 mW on 5 V, over the LED's 25 mA / 40 mW (KT-0603R rev A.0, sec. 4). 100 Ω: 7.0 / 6.4 / 5.4 mA on a
   fresh / half / 2/3-used cell (about one seat LED's brightness), 15.9–17.8 mA and at most 36.7 mW on 5 V.
-- **PWM:** software, 6-bit, about 500 Hz on Timer 2 (firmware). PWM sets the average only; it can't make anything brighter than 100%.
+- **PWM:** software, 5-bit, about 1 kHz on Timer 2 (firmware), one LED pin at a time. PWM sets the average only; it can't make anything brighter than 100%.
   The MCU's limits (40 mA per pin, 100 mA per VCC/GND pin, 100 mA per port group "under steady state") have no pulse rating, so
   they're treated as instantaneous.
 
@@ -186,7 +186,7 @@ within a category don't cross.
 - **ISP:** PB3 MOSI (15), PB4 MISO (16), PB5 SCK (17), PC6 RESET (29).
 - **Spare:** ADC6 (19), ADC7 (22), no-connect flags in the schematic. Every other I/O pin is used. On the 328PB they are PE2/PE3
   (full I/O with pull-up and wake); on the 328P analog input only (no digital in or out, no pull-up).
-- **Firmware (decided):** the LEDs use software PWM on Timer 2 (about 500 Hz) on both chips, so the hardware PWM pins
+- **Firmware (decided):** the LEDs use software PWM on Timer 2 (about 1 kHz, one pin at a time) on both chips, so the hardware PWM pins
   aren't relied on and Timer 0 stays with Arduino's millis(). The clock is 4 MHz. See [`firmware/README.md`](firmware/README.md).
 - **Wake:** every I/O pin has a pin-change interrupt, so any button wakes it.
 - **Battery level:** the internal 1.1 V reference against AVCC; no pin needed.

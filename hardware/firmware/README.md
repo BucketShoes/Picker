@@ -28,10 +28,14 @@ pio run -e 328p    # 328P
 
 - **Clock:** 4 MHz, the internal 8 MHz RC divided by 2 at start-up (`board.cpp`), so the factory fuses work as they
   are (CKDIV8 makes it 1 MHz only until the code runs). 4 MHz is in spec down to 1.8 V.
-- **LEDs:** software PWM on Timer 2 (6-bit bit-angle modulation, about 500 Hz), the same on both chips, so the 328PB's
-  extra timers aren't needed. Duty 0-63 per seat (`led[]`, `gamma16()` for even brightness steps). A seat at full is
-  about 8 mA from the cell (two LEDs); animations keep most seats dim.
-- **Buttons:** polled every 4 ms, debounced over 4 samples. Arduino's `millis()` runs as usual (Timer 0).
+- **LEDs:** software PWM on Timer 2, about 1 kHz, the same on both chips, so the 328PB's extra timers aren't needed.
+  One LED pin at a time: each frame gives every lit pin one continuous on-time, one after another, so only one seat's
+  pair (or one digit) ever draws current. Duty 0-31 per pin (`led[]`: seats 0-7, then `DIGIT9` and `DIGIT0`;
+  `gamma16()` for even brightness steps). One pin at full is on for 124 of every 125 counts; when the lit pins add up to
+  more than a frame, they're all scaled down together, so with n seats lit at full each gets 1/n.
+  The digits are driven but nothing lights them yet.
+- **Buttons:** polled every 4 ms, debounced over 4 samples. AUX (PB5, also ISP SCK) is read and wakes it like the
+  others (`AUX_BIT`), but nothing uses it yet. Arduino's `millis()` runs as usual (Timer 0).
 - **Randomness:** the exact time (`micros()`) of every button change is stirred into the generator.
 - **Pins:** all in `board.h`. If routing swaps pins within a category, only those tables change.
 
