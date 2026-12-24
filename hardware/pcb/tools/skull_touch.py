@@ -5,8 +5,9 @@
 It only reads the board, so KiCad may be open. Afterwards, in the board editor: right-click TSKULL, Update Footprint. The
 origin is wherever TSKULL sits on the board, so move the skull's silk and TSKULL together (and save) before running it.
 
-- Pad 1 (TOUCH_PAD): the skull's outline without its holes, shrunk by INSET, under the mask and silk.
-- Pad 2 (GUARD_RING): a ring RING wide, GAP outside the pad, open on the left where the pad's track goes in.
+- Pad 2 (GUARD_RING): a ring RING wide just inside the skull's (smoothed) outline: EDGE in from it, so the pour's clearance ends
+  at the silk. Open at the upper right, where the pad's track comes in on a 45 degree diagonal.
+- Pad 1 (TOUCH_PAD): everything inside the ring, GAP in from it, eye sockets filled, under the mask and silk.
 Clearance to other tracks isn't handled here: DRC shows it.
 """
 import os
@@ -18,10 +19,10 @@ DIR = os.path.dirname(HERE)
 PCB = os.path.join(DIR, "picker-box.kicad_pcb")
 LIB = os.path.join(DIR, "lib", "PickerBox.pretty")
 NAME = "HANDMADE_SKULL_TOUCH"
-INSET, GAP, RING = 0.3, 0.4, 0.4      # mm
-OPENING, OPENING_Y = 0.85, -2.2       # gap in the ring for the pad's track: height, and its centre from the origin
+EDGE, RING, GAP = 0.25, 0.3, 0.3      # mm; EDGE is the pour's clearance
+ENTRY, OPENING = -0.55, 0.75          # the pad's track runs along x + y = ENTRY (from the origin); width of its slot in the ring
+GUARD = 0.25                          # the guard's track runs along x + y = GUARD, and meets the ring just below the slot
 PAD_AT = (0.0, -3.0)                  # where tracks snap to the pad, from the origin
-RING_AT_Y = -3.8                      # and to the ring's left side
 
 ARC = F(0.005)
 ROUND = pcbnew.CORNER_STRATEGY_ROUND_ALL_CORNERS
@@ -40,14 +41,16 @@ def shapes(board, origin):
     pad = pcbnew.SHAPE_POLY_SET()
     pad.AddOutline(skull.GetPolyShape().Outline(0))
     pad.Move(VECTOR2I(-origin.x, -origin.y))
-    pad = grown(grown(pad, 2.5), -2.5 - INSET)                   # close the eye sockets and nicks, then inset
-    pad = grown(grown(pad, -0.7), 0.7)                           # drop thin tails, round the corners
-    ring = grown(pad, GAP + RING)
-    ring.BooleanSubtract(grown(pad, GAP))
+    out = grown(grown(pad, 2.5), -2.5 - EDGE)                    # close the eye sockets and nicks, then inset
+    out = grown(grown(out, -0.9), 0.9)                           # drop thin tails, round the corners
+    pad = grown(out, -RING - GAP)
+    ring = pcbnew.SHAPE_POLY_SET(out)
+    ring.BooleanSubtract(grown(out, -RING))
     cut = pcbnew.SHAPE_POLY_SET()
     cut.NewOutline()
-    for x, y in ((-9, -1), (0, -1), (0, 1), (-9, 1)):
-        cut.Append(F(x), F(OPENING_Y + y * OPENING / 2))
+    h = OPENING / 2 ** 0.5                                       # the slot's width measured along x (or y)
+    for x, d in ((1, -h), (9, -h), (9, h), (1, h)):
+        cut.Append(F(x), F(ENTRY - x + d))
     ring.BooleanSubtract(cut)
     for p in (pad, ring):
         p.Simplify()
@@ -63,10 +66,11 @@ def footprint(pad, ring):
     f.Reference().SetVisible(False); f.Value().SetVisible(False)
     f.Value().SetLayer(pcbnew.F_Fab)
     f.SetAttributes(pcbnew.FP_SMD | pcbnew.FP_EXCLUDE_FROM_BOM | pcbnew.FP_EXCLUDE_FROM_POS_FILES)
-    x = ToMM(ring.BBox().GetLeft())
-    while not ring.Collide(VECTOR2I(F(x), F(RING_AT_Y)), 0):
-        x += 0.01
-    for num, shape, at, size in (("1", pad, PAD_AT, 1.0), ("2", ring, (x + RING / 2, RING_AT_Y), RING * 0.8)):
+    x = 9.0                                                       # walk in along the guard's track to the ring
+    while not ring.Collide(VECTOR2I(F(x), F(GUARD - x)), 0):
+        x -= 0.005
+    x -= RING / 2 ** 1.5
+    for num, shape, at, size in (("1", pad, PAD_AT, 1.0), ("2", ring, (x, GUARD - x), RING * 0.8)):
         p = pcbnew.PAD(f)
         p.SetNumber(num); p.SetAttribute(pcbnew.PAD_ATTRIB_SMD)
         ls = pcbnew.LSET(); ls.AddLayer(pcbnew.F_Cu); p.SetLayerSet(ls)     # no mask opening, no paste

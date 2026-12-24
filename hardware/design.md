@@ -202,14 +202,14 @@ within a category don't cross.
 ## Skull touch button (24 Dec 2026)
 
 The small skull on the top is a touch pad, read only while awake. What it does is undecided; the firmware doesn't read it yet.
-- **Copper:** `TSKULL`, a HAND-MADE footprint (`HANDMADE_SKULL_TOUCH`) made by `pcb/tools/skull_touch.py` from the skull's own silkscreen:
-  a solid pad 8.8 × 10.9 mm under the mask and silk, and a 0.4 mm guard ring 0.4 mm outside it, open on the left where the pad's
-  track goes in. The bottom pour stays solid behind it (1.6 mm away, only a few pF).
-- **RTCH, RGRD** (1 kΩ each) sit left of the skull: near U1 there is room for one 0603 at most, and CAVCC/CAREF are in the way.
-  A spark on the pad or ring still has to pass through one to reach U1. Fingers can still touch the resistors' other ends and
-  U1 itself, as with every part on this caseless board.
-- **Tracks to U1** are routed by hand: `TOUCH` and `GUARD` side by side, `GUARD` on the side facing LED tracks, crossing LED tracks
-  at right angles.
+- **Copper:** `TSKULL`, a HAND-MADE footprint (`HANDMADE_SKULL_TOUCH`) made by `pcb/tools/skull_touch.py` from the skull's own silkscreen,
+  smoothed: a 0.3 mm guard ring 0.25 mm inside the silk's edge (so the pour's clearance ends at the silk), then a 0.3 mm gap, then a
+  solid pad 7.7 × 9.8 mm, all under the mask and silk. The ring opens at the upper right, where the pad's track comes in. The bottom
+  pour stays solid behind it (1.6 mm away, only a few pF).
+- **RTCH, RGRD** (1 kΩ each, for ESD) sit below seat 2's switch, partway along the tracks. Fingers can still touch the resistors'
+  other ends and U1 itself, as with every part on this caseless board, so they're a help, not full protection.
+- **Tracks to U1** (routed by hand, 24 Dec): `TOUCH` and `GUARD` run side by side nearly all the way. The only other signal
+  within 0.75 mm of the touch track is LED0, for about 1 mm.
 - **Reading it:** charge the pad high, set the ADC's sample capacitor to 0 V through the internal GND input, then switch the ADC to the pad;
   take readings between LED PWM edges. Not tested on hardware.
 
