@@ -203,8 +203,8 @@ within a category don't cross.
 
 The small skull on the top is a touch pad, read only while awake. What it does is undecided; the firmware doesn't read it yet.
 - **Copper:** `TSKULL`, a HAND-MADE footprint (`HANDMADE_SKULL_TOUCH`) made by `pcb/tools/skull_touch.py` from the skull's own silkscreen,
-  smoothed: a 0.3 mm guard ring 0.25 mm inside the silk's edge (so the pour's clearance ends at the silk), then a 0.3 mm gap, then a
-  solid pad 7.7 × 9.8 mm, all under the mask and silk. The ring opens at the upper right, where the pad's track comes in. The bottom
+  smoothed: a 0.3 mm guard ring whose outer edge is the silk's edge (so the pour's clearance outlines the skull), then a 0.3 mm gap, then a
+  solid pad 8.2 × 10.3 mm, all under the mask and silk. The ring opens at the upper right, where the pad's track comes in. The bottom
   pour stays solid behind it (1.6 mm away, only a few pF).
 - **RTCH, RGRD** (1 kΩ each, for ESD) sit below seat 2's switch, partway along the tracks. Fingers can still touch the resistors'
   other ends and U1 itself, as with every part on this caseless board, so they're a help, not full protection.

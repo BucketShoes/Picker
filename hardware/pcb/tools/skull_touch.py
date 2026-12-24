@@ -5,8 +5,8 @@
 It only reads the board, so KiCad may be open. Afterwards, in the board editor: right-click TSKULL, Update Footprint. The
 origin is wherever TSKULL sits on the board, so move the skull's silk and TSKULL together (and save) before running it.
 
-- Pad 2 (GUARD_RING): a ring RING wide just inside the skull's (smoothed) outline: EDGE in from it, so the pour's clearance ends
-  at the silk. Open at the upper right, where the pad's track comes in on a 45 degree diagonal.
+- Pad 2 (GUARD_RING): a ring RING wide just inside the skull's (smoothed) outline: EDGE in from it, so the gap to the pour
+  outlines the silk. Open at the upper right, where the pad's track comes in on a 45 degree diagonal.
 - Pad 1 (TOUCH_PAD): everything inside the ring, GAP in from it, eye sockets filled, under the mask and silk.
 Clearance to other tracks isn't handled here: DRC shows it.
 """
@@ -19,7 +19,7 @@ DIR = os.path.dirname(HERE)
 PCB = os.path.join(DIR, "picker-box.kicad_pcb")
 LIB = os.path.join(DIR, "lib", "PickerBox.pretty")
 NAME = "HANDMADE_SKULL_TOUCH"
-EDGE, RING, GAP = 0.25, 0.3, 0.3      # mm; EDGE is the pour's clearance
+EDGE, RING, GAP = 0.0, 0.3, 0.3       # mm; EDGE 0: the ring starts at the silk edge, so the pour's gap outlines the skull
 ENTRY, OPENING = -0.55, 0.75          # the pad's track runs along x + y = ENTRY (from the origin); width of its slot in the ring
 GUARD = 0.25                          # the guard's track runs along x + y = GUARD, and meets the ring just below the slot
 PAD_AT = (0.0, -3.0)                  # where tracks snap to the pad, from the origin
