@@ -253,6 +253,9 @@ The small skull on the top is a touch pad, read only while awake. What it does i
   per footprint, a net label on every pin (no wires), one row per seat. `kicad-cli pcb drc --schematic-parity` reports 0 footprint errors.
   ERC lists pin-type warnings only: EasyEDA's symbols mark most pins "unspecified". PDF: [`pcb/picker-box-schematic.pdf`](pcb/picker-box-schematic.pdf).
   From here on change nets in the schematic and use Update PCB from Schematic.
+- **Footprint names and rotations (25 Dec 2026):** U1's and QBAT's footprints are named `LCSC_C14877_TQFP-32_…` and `LCSC_C15127_SOT-23_…`.
+  Under their EasyEDA names the Fabrication Toolkit turned them 270° and 180° in `positions.csv` (the 29 Nov and 24 Dec exports were
+  wrong). The right rotation is always the board's own; check each export with the KiCad skill's `check_rotations.py`.
 - **Routing:** started with `tools/autoroute.py` (my own grid router, run with KiCad's Python; it wipes all tracks, vias and
   zones first, so only for starting over), then tidied by hand in KiCad. 0.25 mm signal tracks, 0.3 mm VCC/VBAT/GND, 0.2 mm
   clearance, 0.6/0.3 mm vias, 0.5 mm to the edge, copper kept 3 mm from the mounting-hole centres. GND is a pour on both sides.

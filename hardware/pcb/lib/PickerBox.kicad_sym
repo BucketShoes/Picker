@@ -21,7 +21,7 @@
     )
     (property
       "Footprint"
-      "PickerBox:TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
+      "PickerBox:LCSC_C14877_TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
       (id 2)
       (at 0 -26.67 0)
       (effects (font (size 1.27 1.27) ) hide)
@@ -926,7 +926,7 @@
     )
     (property
       "Footprint"
-      "PickerBox:SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
+      "PickerBox:LCSC_C15127_SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
       (id 2)
       (at 0 -12.70 0)
       (effects (font (size 1.27 1.27) ) hide)

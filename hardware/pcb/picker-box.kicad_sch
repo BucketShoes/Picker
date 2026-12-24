@@ -278,7 +278,7 @@
 					)
 				)
 			)
-			(property "Footprint" "PickerBox:SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
+			(property "Footprint" "PickerBox:LCSC_C15127_SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
 				(at 0 -12.7 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -595,7 +595,7 @@
 					)
 				)
 			)
-			(property "Footprint" "PickerBox:TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
+			(property "Footprint" "PickerBox:LCSC_C14877_TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
 				(at 0 -26.67 0)
 				(show_name no)
 				(do_not_autoplace no)
@@ -6288,7 +6288,7 @@
 				)
 			)
 		)
-		(property "Footprint" "PickerBox:SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
+		(property "Footprint" "PickerBox:LCSC_C15127_SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
 			(at 370.84 116.84 0)
 			(hide yes)
 			(show_name no)
@@ -7426,7 +7426,7 @@
 				)
 			)
 		)
-		(property "Footprint" "PickerBox:TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
+		(property "Footprint" "PickerBox:LCSC_C14877_TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
 			(at 60.96 101.6 0)
 			(hide yes)
 			(show_name no)

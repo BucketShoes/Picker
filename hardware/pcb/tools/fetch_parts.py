@@ -8,6 +8,7 @@ this script fetches them. Model paths are rewritten to ${KIPRJMOD} so the projec
 """
 import glob
 import os
+import re
 import subprocess
 import sys
 
@@ -39,4 +40,19 @@ for fp in glob.glob(os.path.join(out + ".pretty", "*.kicad_mod")):
     t2 = t.replace(abs_prefix, "${KIPRJMOD}/lib/PickerBox.3dshapes/")
     if t2 != t:
         open(fp, "w", encoding="utf-8", newline="").write(t2)
+# The Fabrication Toolkit turns parts whose footprint name starts like a KiCad one (TQFP- +270, SOT-23 +180): prefix those.
+RENAME = {
+    "TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL": "LCSC_C14877_TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL",
+    "SOT-23_L2.9-W1.3-P1.90-LS2.4-BR": "LCSC_C15127_SOT-23_L2.9-W1.3-P1.90-LS2.4-BR",
+}
+sym = open(out + ".kicad_sym", encoding="utf-8").read()
+for a, b in RENAME.items():
+    old = os.path.join(out + ".pretty", a + ".kicad_mod")
+    if os.path.exists(old):
+        t = open(old, encoding="utf-8").read()
+        t = re.sub(r'^\((footprint|module) "?(?:[^":\s]+:)?' + re.escape(a) + r'"?', lambda m: f'({m[1]} "{b}"', t, count=1)
+        open(os.path.join(out + ".pretty", b + ".kicad_mod"), "w", encoding="utf-8", newline="").write(t)
+        os.remove(old)
+    sym = sym.replace(f'"PickerBox:{a}"', f'"PickerBox:{b}"')
+open(out + ".kicad_sym", "w", encoding="utf-8", newline="").write(sym)
 print("done")

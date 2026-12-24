@@ -13980,7 +13980,7 @@
 		)
 		(embedded_fonts no)
 	)
-	(footprint "PickerBox:SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
+	(footprint "PickerBox:LCSC_C15127_SOT-23_L2.9-W1.3-P1.90-LS2.4-BR"
 		(layer "F.Cu")
 		(uuid "aa72eeb8-7b82-4969-84c5-46db99ca2d26")
 		(at 132.4 154.9)
@@ -17356,7 +17356,7 @@
 			)
 		)
 	)
-	(footprint "PickerBox:TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
+	(footprint "PickerBox:LCSC_C14877_TQFP-32_L7.0-W7.0-P0.80-LS9.0-BL"
 		(layer "F.Cu")
 		(uuid "f638b997-a127-4fd7-80db-c56a6bd5f9af")
 		(at 126.5 116.45)
