@@ -199,7 +199,7 @@ within a category don't cross.
 
 The small skull on the top is a touch pad, read only while awake. What it does is undecided; the firmware doesn't read it yet.
 - **Copper:** `TSKULL`, a HAND-MADE footprint (`HANDMADE_SKULL_TOUCH`) made by `pcb/tools/skull_touch.py` from the skull's own silkscreen:
-  a solid pad 8.5 × 10.6 mm under the mask and silk, and a 0.4 mm guard ring 0.4 mm outside it, open on the left where the pad's
+  a solid pad 8.8 × 10.9 mm under the mask and silk, and a 0.4 mm guard ring 0.4 mm outside it, open on the left where the pad's
   track goes in. The bottom pour stays solid behind it (1.6 mm away, only a few pF).
 - **RTCH, RGRD** (1 kΩ each) sit left of the skull: near U1 there is room for one 0603 at most, and CAVCC/CAREF are in the way.
   A spark on the pad or ring still has to pass through one to reach U1. Fingers can still touch the resistors' other ends and
@@ -229,7 +229,7 @@ The small skull on the top is a touch pad, read only while awake. What it does i
 - **Numbers:** 1–8 in bold silkscreen, 4–5 mm tall at the long edges next to each seat's outer LED, reading from that side.
   **Clockwise from the top right:** right column top to bottom 1–4, left column bottom to top 5–8 (most games pass clockwise).
 - **Game legend:** the game each seat picks from the MODE menu, 1 mm text in the edge strip beside its button, read from that side:
-  1 SIMON, 2 DICE, 3 TURNS, 4 BUZZER, 5 REACT, 6 POTATO, 7 MOLES; seat 8 is blank. Set in `pcb/tools/skull_touch.py`.
+  1 SIMON, 2 DICE, 3 TURNS, 4 BUZZER, 5 REACT, 6 POTATO, 7 MOLES; seat 8 is blank.
 - **No reference designators on the silkscreen** (all hidden); "Remove cell to program" either side of the holder's bottom contact.
 - **Middle strip**, top to bottom: hole H1, U1 with its capacitors and, either side of it, the two digit LEDs with their buttons (AUX with
   the "9" on the left, MODE with the "0" on the right), the cell holder (centred on the board) with a 20 mm silkscreen circle
