@@ -3062,7 +3062,7 @@
 		)
 		(uuid "2678160f-83d2-4976-8750-76a14470b120")
 	)
-	(label "RESET"
+	(label "ISP_RESET"
 		(at 368.3 87.63 180)
 		(effects
 			(font
@@ -3642,7 +3642,7 @@
 		)
 		(uuid "875b443d-5227-44d7-ab17-65dfabec006d")
 	)
-	(label "RESET"
+	(label "ISP_RESET"
 		(at 299.72 200.66 180)
 		(effects
 			(font
@@ -4481,6 +4481,107 @@
 			(justify left bottom)
 		)
 		(uuid "2f43c83a-dfb5-4694-a314-5801814d77d0")
+	)
+	(symbol
+		(lib_id "PickerBox:0603WAF1002T5E")
+		(at 223.52 228.6 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "f5f00f24-eac4-4d61-af93-0169a896f0ac")
+		(property "Reference" "RRST2"
+			(at 223.52 226.06 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 223.52 231.14 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "PickerBox:R0603"
+			(at 223.52 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 223.52 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 223.52 228.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part #" "C21190"
+			(at 223.52 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "bc6796f9-75a7-42b7-a447-c75ad4536033")
+		)
+		(pin "2"
+			(uuid "c8137dad-e60f-4ef4-ad47-54e3b508358b")
+		)
+	)
+	(label "ISP_RESET"
+		(at 218.44 228.6 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "3f42159a-48d0-4273-8fe9-a81a0f59aab5")
+	)
+	(label "RESET"
+		(at 228.6 228.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "7499bba8-9d66-4d3b-b806-80fc3bf2b2cc")
 	)
 	(symbol
 		(lib_id "PickerBox:0603WAF1002T5E")

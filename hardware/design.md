@@ -26,7 +26,8 @@ Live JLC data, 2026-11-26. Prices per unit at the lowest break unless noted.
 | RSCK, RMISO, RMOSI | 3 | 1 kΩ 0603 | C21190 | Basic | not checked | In series between the ISP holes and the MCU: limit the ESD-diode current from a 5 V programmer, and RSCK limits a programmer's SCK into a pressed AUX button to 5 mA |
 | RTCH, RGRD | 2 | 1 kΩ 0603 | C21190 | Basic | not checked | In series with the skull touch pad and its guard ring (ESD); same part as RSCK |
 | RPROG | 1 | 47 Ω 0603 | C23182 | Basic | not checked | Programmer VCC (JISP pin 2, `VPROG`) to VCC: caps the LED current on 5 V; no effect on the cell |
-| RRST | 1 | 10 kΩ 0603 | C25804 | Basic | 40 M | RESET pull-up |
+| RRST | 1 | 10 kΩ 0603 | C25804 | Basic | 40 M | RESET pull-up, on the header side of RRST2 |
+| RRST2 | 1 | 1 kΩ 0603 | C21190 | Basic | not checked | In series between `ISP_RESET` (JISP pin 3, RRST) and U1's `RESET` pin (ESD); same part as RSCK |
 | QBAT | 1 | AO3401A P-MOSFET, SOT-23 | C15127 | Basic | 1.06 M | Reverse-cell protection; gate tied to GND |
 | CDEC1, CDEC2, CAVCC, CAREF | 4 | 100 nF 0603 | C14663 | Basic | 49 M | VCC ×2, AVCC, AREF (the 328PB has one VCC pin, so one fewer) |
 | CBULK | 1 | 100 µF 6.3 V X5R 1206 | C15008 | Basic | 2.1 M | Covers LED current peaks a coin cell can't |
@@ -129,8 +130,11 @@ CR2032 − ── GND
   Cell figures from FDK CR2032 DS_935: ~3.0 V open circuit; 10 mA and 50 mA × 15 s pulse curves give ~10 Ω fresh, ~20 Ω at
   half capacity, ~35 Ω at 160 mAh; ratings 4 mA continuous, 20 mA pulse.
 - **Data lines from a 5 V programmer:** with an LED lit, VCC sits at 3.2–3.5 V behind RPROG while a 5 V programmer's idle data lines can
-  sit at 5 V, so the ESD diodes conduct. 1 kΩ in each of SCK, MISO, MOSI (RSCK, RMISO, RMOSI) holds that to about 1.5 mA. RESET has none:
-  the AVR's RESET pin has no clamp diode to VCC.
+  sit at 5 V, so the ESD diodes conduct. 1 kΩ in each of SCK, MISO, MOSI (RSCK, RMISO, RMOSI) holds that to about 1.5 mA. RESET needs none
+  for that: the pin has no clamp diode to VCC (so 12 V can still be applied, 13 V absolute maximum; DS40001906C, 33.1).
+- **RESET series resistor (RRST2, 1 kΩ, 24 Dec 2026):** for ESD, since that pin lacks the diode. The 10 kΩ pull-up must stay on the header
+  side: reset needs under 0.1 VCC (V_IL2), and a programmer pulling low through 1 kΩ against 10 kΩ on the chip side would leave about
+  0.09 VCC before counting the internal pull-up. On the header side only the internal pull-up works against the 1 kΩ.
 - **Digits "0" and "9" (LED0/LED9, one LED each, 100 Ω):** a single LED with its own resistor still shares RLEDV, the cell and the pin,
   so the same total current gives the same shared drop as a seat's pair. Double a seat LED's current (22 Ω) would be 13.7 mA on a fresh
   cell but 27–33 mA and up to 74 mW on 5 V, over the LED's 25 mA / 40 mW (KT-0603R rev A.0, sec. 4). 100 Ω: 7.0 / 6.4 / 5.4 mA on a
@@ -229,7 +233,8 @@ The small skull on the top is a touch pad, read only while awake. What it does i
 - **Numbers:** 1–8 in bold silkscreen, 4–5 mm tall at the long edges next to each seat's outer LED, reading from that side.
   **Clockwise from the top right:** right column top to bottom 1–4, left column bottom to top 5–8 (most games pass clockwise).
 - **Game legend:** the game each seat picks from the MODE menu, 1 mm text in the edge strip beside its button, read from that side:
-  1 SIMON, 2 DICE, 3 TURNS, 4 BUZZER, 5 REACT, 6 POTATO, 7 MOLES; seat 8 is blank.
+  1 PICKER, 2 DICE, 3 TURNS, 4 QUIZ, 5 REACT, 6 POTATO, 7 MOLES, 8 SIMON. LAST by the 9 button (SWAUX) mirrors MODE.
+- **Dice legend:** between each switch's legs, next to its number: 1 D12, 2 D10, 4 D4, 5 D20, 6 D6, 7 D100, 8 D8; seat 3 is free.
 - **No reference designators on the silkscreen** (all hidden); "Remove cell to program" either side of the holder's bottom contact.
 - **Middle strip**, top to bottom: hole H1, U1 with its capacitors and, either side of it, the two digit LEDs with their buttons (AUX with
   the "9" on the left, MODE with the "0" on the right), the cell holder (centred on the board) with a 20 mm silkscreen circle

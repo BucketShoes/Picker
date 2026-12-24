@@ -49,7 +49,6 @@ equivalent set.
 ## Ideas for more games
 
 - MODE in the picker could first show the previous winner, then a second press for Simon.
-- Dice: press your seat for a roll shown as lit seats (1-8), or a d6 count.
 - Turn tracker: the current player's seat glows; they press it to pass to the next clockwise.
 - Quiz buzzer: first press locks out the rest; MODE resets.
 - Reaction game: all seats light at a random moment; fastest press wins, early presses are out.
@@ -59,9 +58,12 @@ equivalent set.
 
 ## Plans (not built yet)
 
-- **Choosing a game:** MODE opens a menu where seat n means game n: the seats that have a game glow dimly, and pressing
-  one starts it (MODE again, or 5 s idle, goes back to the picker). The numbers are printed on the board beside the
-  seats: 1 Simon, 2 Dice, 3 Turn tracker, 4 Quiz buzzer, 5 Reaction, 6 Hot potato, 7 Whack-a-mole; 8 is free. The picker stays the mode it always wakes in.
+- **Choosing a game:** hold MODE and press seat n for game n, as printed beside the seats: 1 Picker, 2 Dice, 3 Turn tracker,
+  4 Quiz buzzer, 5 Reaction, 6 Hot potato, 7 Whack-a-mole, 8 Simon. The picker stays the mode it always wakes in.
+- **LAST** (the button by the 9): shows the current game's last result, or its high score where that makes sense: last for the
+  picker, dice and quiz; best for reaction (and probably Simon and whack-a-mole).
+- **Dice:** press a die, as printed by the switches: 1 D12, 2 D10, 4 D4, 5 D20, 6 D6, 7 D100, 8 D8 (3 is free). The result shows as
+  digits in turn, then a blank, repeating: 17 is 1, 7, blank. A short gap between digits too, so 11 reads as two ones.
 - **High scores:** one per game in EEPROM (1 KB on both chips; the EESAVE fuse keeps it across reflashing). Shown before
   a game starts and flashed when beaten. With LEDs for 9 and 0 (see `../design.md`, Open 2), the 10 LEDs can show a
   score as decimal digits, one digit at a time.
