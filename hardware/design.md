@@ -234,7 +234,7 @@ The small skull on the top is a touch pad, read only while awake. What it does i
   **Clockwise from the top right:** right column top to bottom 1–4, left column bottom to top 5–8 (most games pass clockwise).
 - **Game legend:** the game each seat picks from the MODE menu, 1 mm text in the edge strip beside its button, read from that side:
   1 PICKER, 2 DICE, 3 TURNS, 4 QUIZ, 5 REACT, 6 POTATO, 7 MOLES, 8 SIMON. LAST by the 9 button (SWAUX) mirrors MODE.
-- **Dice legend:** between each switch's legs, next to its number: 1 D12, 2 D10, 4 D4, 5 D20, 6 D6, 7 D100, 8 D8; seat 3 is free.
+- **Dice legend:** between each switch's legs, next to its number: 1 D10, 2 D2, 3 D20, 4 D4, 5 D12, 6 D6, 7 D100, 8 D8 (D20 has triangle faces, D12 pentagons).
 - **No reference designators on the silkscreen** (all hidden); "Remove cell to program" either side of the holder's bottom contact.
 - **Middle strip**, top to bottom: hole H1, U1 with its capacitors and, either side of it, the two digit LEDs with their buttons (AUX with
   the "9" on the left, MODE with the "0" on the right), the cell holder (centred on the board) with a 20 mm silkscreen circle

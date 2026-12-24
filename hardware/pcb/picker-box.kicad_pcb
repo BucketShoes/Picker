@@ -33450,7 +33450,7 @@
 			)
 		)
 	)
-	(gr_text "D10"
+	(gr_text "D2"
 		(at 143.5 137.25 90)
 		(layer "F.SilkS")
 		(uuid "7b1ea0e6-6dd6-4c81-bb1e-8b9db864ef67")
@@ -33461,7 +33461,18 @@
 			)
 		)
 	)
-	(gr_text "D12"
+	(gr_text "D20"
+		(at 143.5 144.75 90)
+		(layer "F.SilkS")
+		(uuid "26476be6-f771-4a7d-be95-1becb9924684")
+		(effects
+			(font
+				(size 1 1)
+				(thickness 0.15)
+			)
+		)
+	)
+	(gr_text "D10"
 		(at 148.85 106.5 90)
 		(layer "F.SilkS")
 		(uuid "dba4d5ee-cdf4-4472-878d-949a21ba2e4a")
@@ -33582,7 +33593,7 @@
 			)
 		)
 	)
-	(gr_text "D20"
+	(gr_text "D12"
 		(at 104.15 175.5 270)
 		(layer "F.SilkS")
 		(uuid "c14f7a00-8a79-4a0d-b53f-d0b2a284c215")

@@ -62,7 +62,7 @@ equivalent set.
   4 Quiz buzzer, 5 Reaction, 6 Hot potato, 7 Whack-a-mole, 8 Simon. The picker stays the mode it always wakes in.
 - **LAST** (the button by the 9): shows the current game's last result, or its high score where that makes sense: last for the
   picker, dice and quiz; best for reaction (and probably Simon and whack-a-mole).
-- **Dice:** press a die, as printed by the switches: 1 D12, 2 D10, 4 D4, 5 D20, 6 D6, 7 D100, 8 D8 (3 is free). The result shows as
+- **Dice:** press a die, as printed by the switches: 1 D10, 2 D2, 3 D20, 4 D4, 5 D12, 6 D6, 7 D100, 8 D8. The result shows as
   digits in turn, then a blank, repeating: 17 is 1, 7, blank. A short gap between digits too, so 11 reads as two ones.
 - **High scores:** one per game in EEPROM (1 KB on both chips; the EESAVE fuse keeps it across reflashing). Shown before
   a game starts and flashed when beaten. With LEDs for 9 and 0 (see `../design.md`, Open 2), the 10 LEDs can show a
