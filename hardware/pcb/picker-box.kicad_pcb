@@ -26494,6 +26494,17 @@
 		(layer "F.SilkS")
 		(uuid "96fc0a29-4813-41ce-a6f2-ba8287a1e971")
 	)
+	(gr_rect
+		(start 121.5 107.1)
+		(end 131.5 109.1)
+		(stroke
+			(width 0)
+			(type solid)
+		)
+		(fill yes)
+		(layer "F.SilkS")
+		(uuid "9648394c-4f5e-43f4-8c5a-e7e79f25e0f1")
+	)
 	(gr_circle
 		(center 126.5 141)
 		(end 136.5 141)
