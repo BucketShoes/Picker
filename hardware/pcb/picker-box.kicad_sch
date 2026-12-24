@@ -10,6 +10,17 @@
 		(comment 1 "Started by tools/make_schematic.py")
 	)
 	(lib_symbols
+		(symbol "PickerBox:SKULL_TOUCH" (in_bom no) (on_board yes)
+			(property "Reference" "TSKULL" (at 0 5.08 0) (effects (font (size 1.27 1.27))))
+			(property "Value" "Skull touch pad" (at 0 -5.08 0) (effects (font (size 1.27 1.27))))
+			(property "Footprint" "PickerBox:HANDMADE_SKULL_TOUCH" (at 0 -7.62 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(property "Datasheet" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+			(symbol "SKULL_TOUCH_0_1"
+				(rectangle (start -5.08 3.81) (end 5.08 -3.81) (stroke (width 0) (type default)) (fill (type background)))
+				(pin passive line (at -7.62 1.27 0) (length 2.54) (name "PAD" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.27 1.27)))))
+				(pin passive line (at -7.62 -1.27 0) (length 2.54) (name "RING" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.27 1.27)))))
+			)
+		)
 		(symbol "Mechanical:MountingHole"
 			(pin_names
 				(offset 1.016)
@@ -2741,14 +2752,6 @@
 			(embedded_fonts no)
 		)
 	)
-	(no_connect
-		(at 104.14 115.57)
-		(uuid "29fd3c54-27c6-463c-8bbe-5a6cb59776b0")
-	)
-	(no_connect
-		(at 104.14 107.95)
-		(uuid "4d885896-9c4a-4bda-bc97-28a5abcd0182")
-	)
 	(label "SCK"
 		(at 104.14 120.65 0)
 		(effects
@@ -4458,6 +4461,299 @@
 			(justify left bottom)
 		)
 		(uuid "ff6d0b58-a3c3-45de-8954-09bc62071ba6")
+	)
+	(label "TOUCH"
+		(at 104.14 115.57 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "524d4627-9e9c-4065-92bc-89debbfdb6d9")
+	)
+	(label "GUARD"
+		(at 104.14 107.95 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "2f43c83a-dfb5-4694-a314-5801814d77d0")
+	)
+	(symbol
+		(lib_id "PickerBox:0603WAF1002T5E")
+		(at 337.82 228.6 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "818658c1-b2f9-4a7d-a3f9-2e6acbdcc27c")
+		(property "Reference" "RTCH"
+			(at 337.82 226.06 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 337.82 231.14 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "PickerBox:R0603"
+			(at 337.82 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 337.82 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 337.82 228.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part #" "C21190"
+			(at 337.82 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "d3bd9846-eca4-4032-8637-5fcc8d5565db")
+		)
+		(pin "2"
+			(uuid "8d76797d-7628-43cb-a9f9-16dee2c1c107")
+		)
+	)
+	(label "TOUCH"
+		(at 332.74 228.6 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "9eb27afb-a49c-468b-a068-a8f9075c44a8")
+	)
+	(label "TOUCH_PAD"
+		(at 342.9 228.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "7130169f-99c1-4bd5-8ad7-ea5cc0dec1f8")
+	)
+	(symbol
+		(lib_id "PickerBox:0603WAF1002T5E")
+		(at 370.84 228.6 0)
+		(unit 1)
+		(body_style 1)
+		(exclude_from_sim no)
+		(in_bom yes)
+		(on_board yes)
+		(in_pos_files yes)
+		(dnp no)
+		(uuid "655dda86-b591-418c-ad29-03a3bc94fe4d")
+		(property "Reference" "RGRD"
+			(at 370.84 226.06 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "1k"
+			(at 370.84 231.14 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "PickerBox:R0603"
+			(at 370.84 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 370.84 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Description" ""
+			(at 370.84 228.6 0)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "LCSC Part #" "C21190"
+			(at 370.84 228.6 0)
+			(hide yes)
+			(show_name no)
+			(do_not_autoplace no)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "4aa0dc79-1433-445c-8ecb-d245698876f2")
+		)
+		(pin "2"
+			(uuid "2cd3c9f5-3ba0-40a9-bece-ddf0c4dfaaba")
+		)
+	)
+	(label "GUARD"
+		(at 365.76 228.6 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "ad8c3228-e7a9-4e95-8f91-3308d3b52605")
+	)
+	(label "GUARD_RING"
+		(at 375.92 228.6 0)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify left bottom)
+		)
+		(uuid "b624fc3d-9197-4887-85bd-d92ec2222edd")
+	)
+	(symbol
+		(lib_id "PickerBox:SKULL_TOUCH")
+		(at 254.0 228.6 0)
+		(unit 1)
+		(exclude_from_sim no)
+		(in_bom no)
+		(on_board yes)
+		(in_pos_files no)
+		(dnp no)
+		(uuid "53c05ccf-d0a7-47aa-b565-c55f199f1236")
+		(property "Reference" "TSKULL"
+			(at 254.0 223.52 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Value" "Skull touch pad"
+			(at 254.0 233.68 0)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Footprint" "PickerBox:HANDMADE_SKULL_TOUCH"
+			(at 254.0 236.22 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(property "Datasheet" ""
+			(at 254.0 228.6 0)
+			(hide yes)
+			(effects
+				(font
+					(size 1.27 1.27)
+				)
+			)
+		)
+		(pin "1"
+			(uuid "7155fa9c-62c4-4773-a0c5-2f2160777761")
+		)
+		(pin "2"
+			(uuid "adea3e79-5188-48b8-873b-27b2389ed7ef")
+		)
+	)
+	(label "TOUCH_PAD"
+		(at 246.38 227.33 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "98b713c6-1834-420d-9539-5f74cfc2674f")
+	)
+	(label "GUARD_RING"
+		(at 246.38 229.87 180)
+		(effects
+			(font
+				(size 1.27 1.27)
+			)
+			(justify right bottom)
+		)
+		(uuid "e8d6874a-6c35-4397-bfa3-f63723d4dcb2")
 	)
 	(symbol
 		(lib_id "PickerBox:Header-Male-2.54_1x6")

@@ -60,8 +60,8 @@ equivalent set.
 ## Plans (not built yet)
 
 - **Choosing a game:** MODE opens a menu where seat n means game n: the seats that have a game glow dimly, and pressing
-  one starts it (MODE again, or 5 s idle, goes back to the picker). Which number is which game goes on a legend: back
-  silk, or a card. The picker stays the mode it always wakes in.
+  one starts it (MODE again, or 5 s idle, goes back to the picker). The numbers are printed on the board beside the
+  seats: 1 Simon, 2 Dice, 3 Turn tracker, 4 Quiz buzzer, 5 Reaction, 6 Hot potato, 7 Whack-a-mole; 8 is free. The picker stays the mode it always wakes in.
 - **High scores:** one per game in EEPROM (1 KB on both chips; the EESAVE fuse keeps it across reflashing). Shown before
   a game starts and flashed when beaten. With LEDs for 9 and 0 (see `../design.md`, Open 2), the 10 LEDs can show a
   score as decimal digits, one digit at a time.

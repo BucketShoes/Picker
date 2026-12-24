@@ -24,6 +24,7 @@ Live JLC data, 2026-11-26. Prices per unit at the lowest break unless noted.
 | RLEDV | 1 | 10 Ω 0603 | C22859 | Basic | not checked | VCC to `LEDV`, the anode rail of all LEDs: shared, so the current falls as more seats light |
 | RL0, RL9 | 2 | 100 Ω 0603 | C22775 | Basic | not checked | Digit LEDs. 100 Ω keeps one lit digit under the LED's 40 mW on 5 V (see LED drive) |
 | RSCK, RMISO, RMOSI | 3 | 1 kΩ 0603 | C21190 | Basic | not checked | In series between the ISP holes and the MCU: limit the ESD-diode current from a 5 V programmer, and RSCK limits a programmer's SCK into a pressed AUX button to 5 mA |
+| RTCH, RGRD | 2 | 1 kΩ 0603 | C21190 | Basic | not checked | In series with the skull touch pad and its guard ring (ESD); same part as RSCK |
 | RPROG | 1 | 47 Ω 0603 | C23182 | Basic | not checked | Programmer VCC (JISP pin 2, `VPROG`) to VCC: caps the LED current on 5 V; no effect on the cell |
 | RRST | 1 | 10 kΩ 0603 | C25804 | Basic | 40 M | RESET pull-up |
 | QBAT | 1 | AO3401A P-MOSFET, SOT-23 | C15127 | Basic | 1.06 M | Reverse-cell protection; gate tied to GND |
@@ -184,7 +185,8 @@ within a category don't cross.
   hole, so a press while programming only loads the programmer's SCK with 1 kΩ. PB3/PB4 stay free (the 328PB's USART1 for debugging).
 - **Digit LEDs:** "0" on PD7 (11), "9" on PD4 (2): all 10 LED pins are on ports B and D (seat 2's button moved from PD7 to PC1 for this).
 - **ISP:** PB3 MOSI (15), PB4 MISO (16), PB5 SCK (17), PC6 RESET (29).
-- **Spare:** ADC6 (19), ADC7 (22), no-connect flags in the schematic. Every other I/O pin is used. On the 328PB they are PE2/PE3
+- **Skull touch:** pad on PE2/ADC6 (19, net `TOUCH`), guard ring on PE3/ADC7 (22, net `GUARD`); see below. No I/O pin is left spare
+  except PB3/PB4. On the 328PB they are PE2/PE3
   (full I/O with pull-up and wake); on the 328P analog input only (no digital in or out, no pull-up).
 - **Firmware (decided):** the LEDs use software PWM on Timer 2 (about 1 kHz, one pin at a time) on both chips, so the hardware PWM pins
   aren't relied on and Timer 0 stays with Arduino's millis(). The clock is 4 MHz. See [`firmware/README.md`](firmware/README.md).
@@ -192,6 +194,20 @@ within a category don't cross.
 - **Battery level:** the internal 1.1 V reference against AVCC; no pin needed.
 - **Nets on the board:** each seat's LED pin drives `LEDn`, which feeds two 47 Ω resistors to the two LED cathodes (`LEDnA_K` outside, `LEDnB_K` inside);
   LED anodes are on `LEDV` (RLEDV from `VCC`). JISP pin 2 is `VPROG` (RPROG to `VCC`); pins 4–6 are `ISP_SCK`, `ISP_MISO`, `ISP_MOSI` (1 kΩ each to `SCK`, `MISO`, `MOSI`). Switch pads 1–2 are `BTNn`, pads 3–4 `GND`.
+
+## Skull touch button (24 Dec 2026)
+
+The small skull on the top is a touch pad, read only while awake. What it does is undecided; the firmware doesn't read it yet.
+- **Copper:** `TSKULL`, a HAND-MADE footprint (`HANDMADE_SKULL_TOUCH`) made by `pcb/tools/skull_touch.py` from the skull's own silkscreen:
+  a solid pad 8.5 × 10.6 mm under the mask and silk, and a 0.4 mm guard ring 0.4 mm outside it, open on the left where the pad's
+  track goes in. The bottom pour stays solid behind it (1.6 mm away, only a few pF).
+- **RTCH, RGRD** (1 kΩ each) sit left of the skull: near U1 there is room for one 0603 at most, and CAVCC/CAREF are in the way.
+  A spark on the pad or ring still has to pass through one to reach U1. Fingers can still touch the resistors' other ends and
+  U1 itself, as with every part on this caseless board.
+- **Tracks to U1** are routed by hand: `TOUCH` and `GUARD` side by side, `GUARD` on the side facing LED tracks, crossing LED tracks
+  at right angles.
+- **Reading it:** charge the pad high, set the ADC's sample capacitor to 0 V through the internal GND input, then switch the ADC to the pad;
+  take readings between LED PWM edges. Not tested on hardware.
 
 ## Sleep and pocket behaviour
 
@@ -212,6 +228,8 @@ within a category don't cross.
   players across the board can see it), clear of the switch legs. Placed by hand in KiCad; the right side mirrors the left.
 - **Numbers:** 1–8 in bold silkscreen, 4–5 mm tall at the long edges next to each seat's outer LED, reading from that side.
   **Clockwise from the top right:** right column top to bottom 1–4, left column bottom to top 5–8 (most games pass clockwise).
+- **Game legend:** the game each seat picks from the MODE menu, 1 mm text in the edge strip beside its button, read from that side:
+  1 SIMON, 2 DICE, 3 TURNS, 4 BUZZER, 5 REACT, 6 POTATO, 7 MOLES; seat 8 is blank. Set in `pcb/tools/skull_touch.py`.
 - **No reference designators on the silkscreen** (all hidden); "Remove cell to program" either side of the holder's bottom contact.
 - **Middle strip**, top to bottom: hole H1, U1 with its capacitors and, either side of it, the two digit LEDs with their buttons (AUX with
   the "9" on the left, MODE with the "0" on the right), the cell holder (centred on the board) with a 20 mm silkscreen circle
