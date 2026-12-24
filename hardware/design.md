@@ -256,6 +256,9 @@ The small skull on the top is a touch pad, read only while awake. What it does i
 - **Footprint names and rotations (25 Dec 2026):** U1's and QBAT's footprints are named `LCSC_C14877_TQFP-32_…` and `LCSC_C15127_SOT-23_…`.
   Under their EasyEDA names the Fabrication Toolkit turned them 270° and 180° in `positions.csv` (the 29 Nov and 24 Dec exports were
   wrong). The right rotation is always the board's own; check each export with the KiCad skill's `check_rotations.py`.
+  Proof, from JLC's viewer in the 26 Nov dry run (U1 already as the 328PB, C132230): sent 270°, it drew U1's pin 1 at the top of the left
+  column, so at 0° pin 1 is at the left end of the bottom row, as on this board. QBAT, sent 180°, had pin 1 top left, so at 0° it is
+  bottom right, as here. The LARP board has the same FET, also exported at the board's rotation.
 - **Routing:** started with `tools/autoroute.py` (my own grid router, run with KiCad's Python; it wipes all tracks, vias and
   zones first, so only for starting over), then tidied by hand in KiCad. 0.25 mm signal tracks, 0.3 mm VCC/VBAT/GND, 0.2 mm
   clearance, 0.6/0.3 mm vias, 0.5 mm to the edge, copper kept 3 mm from the mounting-hole centres. GND is a pour on both sides.
