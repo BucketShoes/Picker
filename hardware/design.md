@@ -5,9 +5,9 @@ round the table and reach in. It picks who goes first; other modes (dice, turn t
 firmware only. Planned as a small run of handouts for the gaming club.
 
 Kept deliberately simple and cheap: no USB, no charger, no boost, no sound, no case. It runs from a CR2032 and sleeps until a
-button is pressed. Every part is SMD and on the top side, so the bottom is flat (stick-on feet, nothing to scratch a table).
+button is pressed. Every part is SMD and on the top side, so the bottom is flat (nothing to scratch a table; no feet).
 
-Status: **routed KiCad board** in [`pcb/`](pcb), DRC clean. Firmware started in [`firmware/`](firmware). Lit renders: [`render/`](render), shown live on the site ([`../docs`](../docs)). KiCad renders `pcb/render-*.png` are local only (git-ignored, so new versions don't pile up in history); the switch close-ups there show the **hand-made switch model**, see below. All prices are USD.
+Status: **routed KiCad board** in [`pcb/`](pcb), ready to order (25 Dec 2026). Firmware in [`firmware/`](firmware), not yet run on a board. Lit renders: [`render/`](render), shown live on the site ([`../docs`](../docs)). KiCad renders `pcb/render-*.png` are local only (git-ignored, so new versions don't pile up in history); the switch close-ups there show the **hand-made switch model**, see below. All prices are USD.
 
 ## Parts
 
@@ -201,7 +201,8 @@ within a category don't cross.
 
 ## Skull touch button (24 Dec 2026)
 
-The small skull on the top is a touch pad, read only while awake. What it does is undecided; the firmware doesn't read it yet.
+The small skull on the top is a touch pad, read only while awake. What it does is undecided; only the firmware's
+hardware test reads it so far.
 - **Copper:** `TSKULL`, a HAND-MADE footprint (`HANDMADE_SKULL_TOUCH`) made by `pcb/tools/skull_touch.py` from the skull's own silkscreen,
   smoothed: a 0.3 mm guard ring whose outer edge is the silk's edge (so the pour's clearance outlines the skull), then a 0.3 mm gap, then a
   solid pad 8.2 × 10.3 mm, all under the mask and silk. The ring opens at the upper right, where the pad's track comes in. The bottom
@@ -235,7 +236,7 @@ The small skull on the top is a touch pad, read only while awake. What it does i
 - **Game legend:** the game each seat picks from the MODE menu, 1 mm text in the edge strip beside its button, read from that side:
   1 PICKER, 2 DICE, 3 TURNS, 4 QUIZ, 5 REACT, 6 POTATO, 7 MOLES, 8 SIMON. LAST by the 9 button (SWAUX) mirrors MODE.
 - **Dice legend:** between each switch's legs, next to its number: 1 D10, 2 D2, 3 D20, 4 D4, 5 D12, 6 D6, 7 D100, 8 D8 (D20 has triangle faces, D12 pentagons).
-- **No reference designators on the silkscreen** (all hidden); "Remove cell to program" either side of the holder's bottom contact.
+- **No reference designators on the silkscreen** (all hidden).
 - **Middle strip**, top to bottom: hole H1, U1 with its capacitors and, either side of it, the two digit LEDs with their buttons (AUX with
   the "9" on the left, MODE with the "0" on the right), the cell holder (centred on the board) with a 20 mm silkscreen circle
   showing the cell, the ISP holes (labels above), the small logo, hole H2.
@@ -243,8 +244,10 @@ The small skull on the top is a touch pad, read only while awake. What it does i
 - **Branding:** the Exiles Gaming Club skull ([`art/exiles-logo-hires.jpg`](art/exiles-logo-hires.jpg)) in silkscreen, placed by
   `tools/silk_logo.py`: 48 mm tall on the back with the club name cut out of the skull (purple mask shows through); 12.6 mm tall
   on top (skull only; the text is too fine).
-- **Bottom:** flat. No parts, the big logo; tentacles from the same art in the bottom corners (styles being tried, see Open).
-  Positions for 4 stick-on feet to be marked.
+- **Bottom:** flat. No parts, the big logo; tentacles from the same art in the four corners (`tools/tentacles.py`):
+  silk outline, copper stripes and ridge under the mask, bare lead-free HASL rings, bare FR4 pads, cut out of the GND pour. The only
+  bare copper on the back is GND or unconnected. DRC lists 46 clearance errors between pieces of the art and 2 unconnected bits of
+  its GND copper: accepted, they aren't part of any circuit. No feet.
 
 ## KiCad files ([`pcb/`](pcb))
 - `picker-box.kicad_pcb`: the board. Made by `tools/build_board.py` as a starting point; **the board file is now the source** (edited in KiCad since 26 Nov 2026). The build script no longer matches it.
@@ -271,18 +274,12 @@ The small skull on the top is a touch pad, read only while awake. What it does i
   chip-QFP both flag.
   - Copper picture: `pcb/route-copper.png` (local only), drawn by `tools/plot_copper.py`. Red/orange = top,
     blue/cyan = bottom, orange = VCC, pink = VBAT, white dots = vias.
-- **DRC** (`kicad-cli pcb drc --schematic-parity`): keep it at 0 errors, 0 unconnected and 0 parity issues.
+- **DRC** (`kicad-cli pcb drc --schematic-parity`): 0 parity issues, and nothing beyond the accepted tentacle-art items (see Bottom, above).
 - **Renders:** the main switches use the hand-made model; everything else is EasyEDA's.
 
 ## Open
 1. 328P or 328PB: the board now defaults to the 328PB (C132230, 29 Nov); either fits with no KiCad change.
-2. **Tentacles on the back:** test versions of several layer styles are on the board (see the board's tentacle groups);
-   pick one and delete the rest before ordering. Not done, optional: shift the corner numbers 1, 4, 5 and 8 together if any
-   crowd their LED; move the seat 2 and 7 resistor pairs up so the far LED's track doesn't double back.
-   **Clean-up list (29 Nov, maybe; the board may be ordered as it is):** copper edge revealed where silk was removed in the
-   top-right; silk dots inside top-right and bottom-right suckers; vias in the art for forced copper; vias in the top-right
-   tentacle (BTN7 at 107.1/108.5, 119.1 and the MISO track touch its GND outline copper: move them off, the art isn't cut
-   round them).
+2. Tentacles, and the few vias under silkscreen: done, accepted as they are (25 Dec 2026).
 3. Programmer: an ESP32-C6 the user already has, wired on a breadboard to the ISP holes at 3.3 V (cell out). Either as a USB ISP bridge, or
    storing the image and flashing it itself (handy for updates on site). Framework: see 4.
    **When the boards arrive** (27 Nov 2026 plan): try an existing ESP32 project before writing one. None was found tested
@@ -301,8 +298,8 @@ The small skull on the top is a touch pad, read only while awake. What it does i
    - Baseline mode (must work hundreds of times and survive years on a shelf): wake on a press, pick once at least two buttons
      are held, 3 s after the last press (like the web version), then sleep after a short while.
    - Other games (e.g. Simon) may run at full power, but sleep when the game ends or after about 10 min idle.
-   - **First version written** in [`firmware/`](firmware) (27 Nov 2026): the turn picker (always the mode on wake), MODE for Simon,
-     power-down sleep with the stuck-button handling above. Builds for both chips; not yet run on hardware.
+   - **Written** in [`firmware/`](firmware) (25 Dec 2026): all eight games on the legend, the MODE menu, LAST, best scores in EEPROM, and a
+     hardware test for new boards. Builds for both chips and its games pass a PC simulation; not yet run on hardware.
 5. **JLC dry run:** done 26 Nov; it showed the BOM goes through Economic PCBA (a few Extended parts, all simple ones). The
    ordering flow only checks the BOM and part placement against footprints, never the copper; parts it misses can be
    added after the boards ship. Not repeated.

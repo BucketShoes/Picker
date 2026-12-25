@@ -23,6 +23,8 @@ movie camera. Scene properties (Properties > Scene > Custom Properties): `led_mc
 only the plunger). Hover a property for the brightness values per resistor and cell state.
 
 - Use absolute paths for the folders. Blender sometimes crashes on exit (or at the start of a run) after writing; re-run that view.
+  On 25 Dec 2026, rendering all 11 site layers in one run left 8 of them grainy (about twice the file size), as if not denoised;
+  rendered one at a time (the layer's name in place of the second `all`) they came out clean.
 - 7.15 is the exposure that shows 18% grey at 300 lux as 0.18 (scene.py prints it).
 - Physical numbers are at the top of `scene.py`: 46 mcd per LED (KT-0603R rev A.0: 145-300 mcd at 20 mA, sec. 5; relative
   intensity about 0.22 at 4 mA, sec. 7 curve; 2θ½ 120°, Lambertian), 300 lux room. The site rescales both (bins 145/210/300,
