@@ -1,6 +1,6 @@
 // Turn tracker: tap in, then the current player's seat glows; pressing it passes to the next player clockwise. Any other
 // player pressing their own takes the turn (to fix a mistake). Tap MODE to set up the players again.
-// Left alone it dims, flashes and sleeps; bringing it back with LAST carries on with the same player.
+// The players and the turn are kept, also asleep or while other games are played: choosing Turns again carries on.
 #include <Arduino.h>
 #include "buttons.h"
 #include "games.h"
@@ -8,10 +8,9 @@
 
 void turns_run() {
     static uint8_t players, cur;
-    if (!resumed || !players) {
-        last_result[TURNS] = NONE;
+    if (restart || !players) {
+        restart = false;
         uint8_t p;
-        players = 0;
         if (join(p))
             return;
         players = p;
@@ -21,11 +20,10 @@ void turns_run() {
     }
     ui_begin(IDLE_TURNS);
     for (;;) {
-        last_result[TURNS] = cur + 1;
         light(cur, 15);
         if (tick())
             return;
-        uint8_t p = seat_presses() & players;
+        uint8_t p = take_presses() & players;   // LAST has nothing to add here
         if (!p)
             continue;
         cur = (p >> cur) & 1 ? next_clockwise(cur, players) : __builtin_ctz(p);

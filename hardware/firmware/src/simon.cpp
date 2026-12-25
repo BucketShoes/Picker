@@ -10,7 +10,7 @@ static const uint16_t INPUT_TIMEOUT_MS = 5000;
 static const uint8_t MAX_LEN = 99;
 
 static void game_over(uint8_t score) {
-    last_result[SIMON] = score;
+    set_result(SIMON, score);
     if (wait(400))
         return;
     if (score && new_best(SIMON, score))
@@ -31,6 +31,7 @@ void simon_run() {
 
     while (len < MAX_LEN) {
         seq[len++] = rng_below(SEATS);
+        fresh();
         uint16_t on = len < 20 ? 480 - 14 * len : 200;   // speeds up as it gets longer
         for (uint8_t i = 0; i < len; i++) {
             light(seq[i], 14);

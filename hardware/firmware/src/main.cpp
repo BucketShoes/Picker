@@ -1,5 +1,4 @@
 // Picker box: wakes on any button in the turn picker; MODE + a seat switches game; it sleeps when left alone.
-// After waking, LAST brings back the game it went to sleep in, until there is a new pick or another game is started.
 #include <Arduino.h>
 #include "board.h"
 #include "buttons.h"
@@ -20,6 +19,7 @@ void setup() {
 #ifdef TOUCH_TUNE
     touch_tune();            // never returns
 #endif
+    stir();
     spin(12, 80);            // on power-up (cell in): one lap, then the digits, which also checks every LED
     light(DIGIT9, 15);
     wait_ms(250);
@@ -31,20 +31,12 @@ void setup() {
 void loop() {
     next_game = game;        // unless something asks for another
     ui_begin();
-    if (resumed)
-        show_result();
     RUN[game]();
     leds_clear();
-    resumed = false;
     if (next_game == SLEEP) {
-        if (game != PICKER)
-            slept_in = game;
         power_sleep();       // returns on a press, which then counts in the picker
         next_game = PICKER;
-    } else if (game == PICKER && next_game == slept_in && next_game != PICKER) {
-        resumed = true;
+        restart = false;
     }
-    if (next_game != PICKER)
-        slept_in = PICKER;   // something else is being played
     game = next_game;
 }

@@ -3,13 +3,13 @@
 #include "games.h"
 #include "leds.h"
 
-uint8_t game, next_game, slept_in;
-bool resumed;
+uint8_t game, next_game;
+bool restart;
 uint16_t last_result[GAMES] = {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE};
 
 static bool left;
 static Idle idle_times;
-static uint32_t active;
+static uint32_t active, fresh_at;
 static uint16_t was_held;
 
 static void set_dim(uint8_t d) {
@@ -19,11 +19,16 @@ static void set_dim(uint8_t d) {
     }
 }
 
+void fresh() {
+    fresh_at = millis();
+    set_dim(NORMAL);
+}
+
 void ui_begin(const Idle &idle) {
     left = false;
     idle_times = idle;
     active = millis();
-    set_dim(NORMAL);
+    fresh();
 }
 
 bool leaving() { return left; }
@@ -33,7 +38,7 @@ void leave(uint8_t to) {
     left = true;
 }
 
-// MODE is down: every seat glows, the current game brighter. A seat picks that game. A short tap without
+// MODE is down: every seat glows faintly, the current game brighter. A seat picks that game. A short tap without
 // one starts the current game again; a longer look changes nothing.
 static void menu() {
     static const uint16_t TAP_MS = 700;
@@ -44,7 +49,7 @@ static void menu() {
     uint32_t t0 = millis();
     take_presses();
     while (held() & MODE_BIT) {
-        light_seats(1 << game, 13, 3);
+        light_seats(1 << game, 9, 1);
         service();
         uint16_t p = take_presses();
         if (p & SEAT_BITS) {
@@ -53,6 +58,7 @@ static void menu() {
             wait_ms(500);
             leds_clear();
             buttons_ignore_held();
+            restart = false;
             leave(g);
             return;
         }
@@ -63,6 +69,7 @@ static void menu() {
     }
     if (millis() - t0 < TAP_MS) {
         leds_clear();
+        restart = true;
         leave(game);
         return;
     }
@@ -81,6 +88,7 @@ bool tick() {
         take_presses();
         buttons_ignore_held();
         active = millis();
+        fresh();
         idle = 0;
         warning = false;
     }
@@ -88,13 +96,16 @@ bool tick() {
         leave(SLEEP);
         return true;
     }
-    set_dim(!warning ? NORMAL : idle < idle_times.flash_s * 1000UL ? DIMMED : idle / 400 % 2 ? BLANK : NORMAL);
+    set_dim(!warning ? (millis() - fresh_at < FRESH_MS ? NORMAL : REST) : idle < idle_times.flash_s * 1000UL ? DIMMED : idle / 400 % 2 ? BLANK : NORMAL);
     if (held() & MODE_BIT) {
+        fresh();
         menu();
         active = millis();
     }
-    if ((held() & ~was_held) || pressed())   // letting go doesn't count
+    if ((held() & ~was_held) || pressed()) {   // letting go doesn't count
         active = millis();
+        fresh();
+    }
     was_held = held();
     return left;
 }
@@ -168,7 +179,7 @@ bool show_number(uint16_t v, uint8_t times) {
 }
 
 // The current game's best result where it keeps one, otherwise its last. Nothing yet: one faint blink.
-void show_result() {
+static void show_result() {
     uint16_t v = game == REACT || game == MOLES || game == SIMON ? best(game) : last_result[game];
     leds_clear();
     if (pause(150))
@@ -190,6 +201,30 @@ uint8_t seat_presses() {
     return p & SEAT_BITS;
 }
 
+void light_walk() {
+    light(millis() / 300 % SEATS, 7);
+}
+
+void light_ready() {
+    for (uint8_t s = 0; s < SEATS; s++)
+        led[s] = 0;
+    led[DIGIT9] = led[DIGIT0] = gamma16(5);
+    leds_show();
+}
+
+void set_result(uint8_t g, uint16_t v) {
+    last_result[g] = v;
+    stir();
+}
+
+void stir() {
+    for (uint8_t g = 0; g < GAMES; g++)
+        rng_mix(last_result[g]);
+    rng_mix(best(REACT) ^ (uint32_t)best(MOLES) << 16);
+    rng_mix(best(SIMON) ^ millis() << 8);
+    rng_mix(micros());
+}
+
 static uint8_t breath(uint16_t period) {   // 0..15..0
     uint8_t ph = (millis() % period) * 32 / period;
     return ph < 16 ? ph : 31 - ph;
@@ -200,7 +235,7 @@ int8_t wait_start() {
     for (;;) {
         if (tick())
             return -1;
-        light_seats(SEAT_BITS, 1 + breath(2500) / 3);
+        light_walk();
         uint8_t p = seat_presses();
         if (p) {
             leds_clear();
@@ -226,7 +261,7 @@ bool join(uint8_t &players) {
         bool enough = __builtin_popcount(players) >= 2;
         if (enough && millis() - since >= GO_MS)
             break;
-        light_seats(players, enough ? 5 + breath(600) / 2 : 9, 2);
+        light_seats(players, enough ? 3 + breath(600) / 3 : 7, 1);
     }
     leds_clear();
     ui_begin();

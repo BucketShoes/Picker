@@ -1,4 +1,4 @@
-"""Builds docs/games.js: the games in src/ for the website (docs/index.html?games). Run it again after changing a game.
+"""Builds docs/games.js: the games in src/ for the website (docs/index.html). Run it again after changing a game.
 
     py hardware/firmware/web/build.py
 

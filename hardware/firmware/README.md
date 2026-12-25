@@ -17,7 +17,7 @@ pio run -e 328p    # 328P
   nothing held it sleeps.
 - **Choosing a game:** hold MODE (every seat glows, the current game brighter) and press a seat, as printed on the board.
   A short tap on MODE starts the current game again; holding it without choosing changes nothing.
-- **LAST** (by the 9) shows the current game's result as digits: the last one for the picker, dice, turns, quiz and hot potato, the
+- **LAST** (by the 9) shows the current game's result as digits: the last one for the picker, dice, quiz and hot potato, the
   best one for reaction, whack-a-mole and Simon. One faint blink means there isn't one yet. It works between rounds, not in the
   middle of one. Best results are in EEPROM; the rest last until the cell comes out.
 - **Numbers** light digit by digit (seats 1-8, and the 9 and 0), then a blank, and repeat: 17 is 1, 7, blank.
@@ -26,9 +26,9 @@ pio run -e 328p    # 328P
 |---|---|---|
 | 1 | Picker | As above |
 | 2 | Dice | Press a die: 1 D10, 2 D2, 3 D20, 4 D4, 5 D12, 6 D6, 7 D100, 8 D8. The result repeats until the next press |
-| 3 | Turns | Tap in (3 s after the last tap it starts with a random player). The current player's seat glows; pressing it passes clockwise. Another player pressing theirs takes the turn |
+| 3 | Turns | Tap in (3 s after the last tap it starts with a random player). The current player's seat glows; pressing it passes clockwise. Another player pressing theirs takes the turn. The players and the turn are kept while asleep or in another game; tap MODE for new players |
 | 4 | Quiz | The first press wins and locks out the rest for 5 s |
-| 5 | React | Press to start; after 2-6 s every seat lights and the first press wins. Then its time in ms. Pressing early puts that seat out |
+| 5 | React | Press to start; after a lap of lights, the 9 and the 0 glow for 2-6 s, then every seat lights and the first press wins. Then its time in ms. Pressing early puts that seat out |
 | 6 | Potato | Tap in; press to pass the light clockwise. Whoever has it after a hidden 10-30 s loses |
 | 7 | Moles | Press the lit seat before it goes out; it gets faster. 3 lives |
 | 8 | Simon | Repeat the sequence, one longer each round, 5 s per press. The score is the rounds completed |
@@ -36,8 +36,10 @@ pio run -e 328p    # 328P
 - **Left alone:** the picker sleeps as above. Other games dim after 9 minutes without a press, flash at normal brightness at 9:45
   and go off at 10:00. Turns dims at 10 minutes, flashes at 29 and goes off at 30. A press while dim or flashing only brings
   the lights back; the game doesn't see it.
-- **Waking** always starts the picker, but LAST then goes back to the game it went to sleep in and shows its result (Turns carries on
-  with the same players and turn), until there is a new pick or another game is started.
+- **Waking** always starts the picker, and LAST there shows the last pick.
+- **Brightness:** one LED pin at full takes about 14 mA from the cell, so full brightness lasts 10 s after a press or something new
+  (a result, the next turn, a mole), then drops to about a third. Waiting to start is one dim light going round; the 9 and the 0
+  glowing means armed (Quiz, React). The levels are in `leds.h` (`dimmed()`) and `games.h`, to be tuned on a real board.
 - **Power-up** (cell in): one lap of the seats, then the 9 and the 0, which also checks every LED.
 - **Stuck button** (in a pocket): one button held alone for a minute sends it to sleep with that button driven low
   (no pull-up current) and ignored, and the watchdog looks every 8 s (about 3 µA) until it is released. Any button
@@ -59,7 +61,8 @@ pio run -e 328p    # 328P
   been tried on a board: `pio run -e touchtune` builds a separate program that prints the readings on the MOSI hole.
 - **Structure:** a game is a function that runs until `tick()` says to stop (`games.h`); `ui.cpp` has the menu, digits, LAST and
   tapping in.
-- **Randomness:** the exact time (`micros()`) of every button change is stirred into the generator.
+- **Randomness:** the exact time (`micros()`) of every button change is stirred into the generator, and before each roll or pick
+  everything stored: every game's last result, the best scores and the time (`stir()`).
 - **Pins:** all in `board.h`. If routing swaps pins within a category, only those tables change.
 
 ## Flashing
@@ -81,7 +84,7 @@ g++ -std=c++17 -O2 -I sim/shim -I src sim/sim.cpp src/{main,ui,scores,buttons,pi
 
 ## In the browser
 
-`web/build.py` compiles the same game code to WebAssembly (`docs/games.js`), and the site's `index.html?games` plays it on the
+`web/build.py` compiles the same game code to WebAssembly (`docs/games.js`), and the site's front page runs it on the
 rendered board. Run it again after changing a game. `web/web.cpp` stands in for the hardware; best scores go in the browser's
 storage. It needs Emscripten (how to get it is at the top of `build.py`).
 

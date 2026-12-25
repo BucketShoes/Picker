@@ -1,5 +1,6 @@
-// Reaction: press any seat to start a round. After a random 2 to 6 s every seat lights; the first press wins, and its time
-// shows in milliseconds. A press before the lights is out for the round (that seat glows faintly).
+// Reaction: press any seat to start a round. A lap of lights, then the 9 and the 0 glow: get ready. After a random 2 to 6 s
+// every seat lights; the first press wins: that seat flashes, then its time shows in milliseconds. A press before the lights
+// is out for the round (that seat glows). If nobody presses, every seat blinks once.
 #include <Arduino.h>
 #include "buttons.h"
 #include "games.h"
@@ -12,6 +13,8 @@ static const uint8_t LATENCY_MS = 14;   // from the contact closing to the debou
 void react_run() {
     if (wait_start() < 0)
         return;
+    spin(9, 60);
+    take_presses();
     uint8_t out = 0;
     uint16_t delay_ms = 2000 + rng16() % 4000;
     uint32_t t0 = millis();
@@ -19,8 +22,13 @@ void react_run() {
         if (tick())
             return;
         out |= take_presses() & SEAT_BITS;
-        light_seats(out, 2);
+        light_ready();
+        for (uint8_t s = 0; s < SEATS; s++)
+            led[s] = (out >> s) & 1 ? 4 : 0;
+        leds_show();
     }
+    stir();
+    fresh();
     light_seats(~out, 15);
     t0 = millis();
     uint8_t p = 0;
@@ -30,6 +38,8 @@ void react_run() {
         p = take_presses() & SEAT_BITS & ~out;
         if (millis() - t0 >= TIMEOUT_MS) {
             leds_clear();
+            if (!wait(300))
+                flash_seats(SEAT_BITS, 1);
             return;                     // nobody: back to waiting for a start
         }
     }
@@ -42,7 +52,7 @@ void react_run() {
         while (!((p >> s) & 1));
         p = 1 << s;
     }
-    last_result[REACT] = ms;
+    set_result(REACT, ms);
     bool record = new_best(REACT, ms);
     if (flash_seats(p, 6))
         return;

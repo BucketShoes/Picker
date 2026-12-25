@@ -12,6 +12,7 @@ void potato_run() {
     uint8_t cur = rng_below(SEATS);
     cur = next_clockwise(cur, players);
     for (;;) {
+        stir();
         uint16_t fuse = 10000 + rng16() % 20000;
         uint32_t t0 = millis();
         take_presses();
@@ -22,7 +23,8 @@ void potato_run() {
             if ((take_presses() >> cur) & 1)
                 cur = next_clockwise(cur, players);
         }
-        last_result[POTATO] = cur + 1;
+        set_result(POTATO, cur + 1);
+        fresh();
         if (flash_seats(SEAT_BITS, 3) || flash_seats(1 << cur, 10))
             return;
         take_presses();

@@ -36,6 +36,7 @@ static void pick_and_show(uint8_t h) {
     for (uint8_t s = 0; s < SEATS; s++)   // seat order is already clockwise
         if ((h >> s) & 1)
             cand[n++] = s;
+    stir();
     uint8_t wi = rng_below(n);
 
     // Roulette: steps slow down (55 ms, x1.16 each) for 1.5 s, and the last step lands on the winner.
@@ -61,8 +62,8 @@ static void pick_and_show(uint8_t h) {
 
     // Winner: flash bright/dim, fast for 2 s then slower; everything else off.
     uint8_t w = cand[wi];
-    last_result[PICKER] = w + 1;
-    slept_in = PICKER;
+    set_result(PICKER, w + 1);
+    fresh();
     t0 = millis();
     for (;;) {
         if (tick())
@@ -87,17 +88,8 @@ void picker_run() {
     for (;;) {
         if (tick())
             return;
-        if (pressed()) {
-            if (slept_in != PICKER) {
-                uint16_t p = take_presses();
-                if ((p & AUX_BIT) && !(p & SEAT_BITS)) {
-                    leave(slept_in);        // LAST: back to the game it went to sleep in
-                    return;
-                }
-            } else if (!seat_presses()) {   // LAST showed the last winner
-                since = millis();
-            }
-        }
+        if (pressed() && !seat_presses())   // LAST showed the last winner
+            since = millis();
         uint8_t h = held() & SEAT_BITS;
         if (h != prev) {
             prev = h;

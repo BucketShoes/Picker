@@ -17,6 +17,7 @@ void moles_run() {
         if (wait(250 + rng16() % 500))
             return;
         s = (s + 1 + rng_below(SEATS - 1)) % SEATS;   // never the same one twice running
+        fresh();
         light(s, 15);
         take_presses();
         uint32_t t0 = millis();
@@ -38,7 +39,7 @@ void moles_run() {
                 return;
         }
     }
-    last_result[MOLES] = score;
+    set_result(MOLES, score);
     if (wait(400))
         return;
     if (score && new_best(MOLES, score))

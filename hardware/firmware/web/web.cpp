@@ -1,4 +1,4 @@
-// The board's own game code in a browser (docs/index.html?games). This stands in for the hardware: the page sets which
+// The board's own game code in a browser (docs/index.html). This stands in for the hardware: the page sets which
 // buttons are down and reads how bright each LED is; time is the browser's. Built by web/build.py into docs/games.js.
 #include <Arduino.h>
 #include <emscripten.h>
