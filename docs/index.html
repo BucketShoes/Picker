@@ -7,7 +7,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="description" content="Everyone holds a button on the picker box and one player is picked at random to go first.">
+<meta name="description" content="The picker box: hold a button each and one player is picked at random to go first. Also dice, turns, quiz, reaction, hot potato, whack-a-mole and Simon.">
 <title>First Player Picker</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -37,14 +37,20 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #lines path { fill: rgba(255,255,255,0); stroke: rgba(255,255,255,.18); stroke-width: 1; stroke-linejoin: round; transition: stroke .2s, fill .2s; }
 #lines path.on { stroke: rgba(255,255,255,.45); fill: rgba(255,255,255,.05); }
 #lines { transition: opacity .25s; }
-#lines.back { opacity: 0; }
+.back #lines, .back #mode, .back #aux, .back #room { opacity: 0; pointer-events: none; }
 #mode, #room, #aux {
   position: absolute; display: grid; place-items: end center; padding: 0 0 4px; box-sizing: border-box; margin: 0;
   border: 1px dashed rgba(255,255,255,.32); border-radius: 10px; background: rgba(18,14,22,.18);
   color: transparent; font: 500 10px/1 var(--display); letter-spacing: .16em; text-decoration: none; cursor: pointer;
   touch-action: pan-y; z-index: 2;
 }
-#mode:focus-visible, #room:focus-visible, #aux:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+#mode, #aux { touch-action: none; }
+#flip {
+  position: absolute; z-index: 2; top: calc(env(safe-area-inset-top, 0px) + 8px); right: max(10px, env(safe-area-inset-right, 0px)); padding: 7px 10px;
+  border: 1px solid rgba(255,255,255,.22); border-radius: 8px; background: rgba(18,14,22,.45); color: rgba(255,255,255,.75);
+  font: 500 .8rem/1 var(--display); cursor: pointer;
+}
+#flip:focus-visible, #room:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .status {
   position: absolute; left: 0; right: 0; text-align: center; pointer-events: none;
   padding: 0 max(16px, env(safe-area-inset-left, 0px)); font-size: 1.05rem; font-weight: 500;
@@ -72,6 +78,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .chips button[aria-pressed="true"] { border-color: var(--led); background: #3a1a16; }
 .chips button:focus-visible, .classic:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 .chips small { display: block; color: var(--muted); font-size: .72rem; margin-top: 2px; }
+.games { margin: 0; display: grid; grid-template-columns: auto 1fr; gap: 6px 14px; line-height: 1.45; }
+.games dt { font-weight: 800; white-space: nowrap; }
+.games dd { margin: 0; color: var(--muted); }
 .fine { font-size: .85rem; }
 </style>
 </head>
@@ -81,17 +90,32 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <canvas id="cv" aria-label="The picker box"></canvas>
   <svg id="lines" aria-hidden="true"></svg>
   <div id="grid" aria-label="Seats: hold one each"></div>
-  <div id="aux" role="button" tabindex="0" aria-label="AUX: turn the board over"></div>
-  <a id="mode" href="classic.html" aria-label="MODE: switch to the classic picker">MODE</a>
+  <div id="aux" role="button" aria-label="LAST button (key 9 or L)"></div>
+  <div id="mode" role="button" aria-label="MODE button (key 0 or M)"></div>
   <button id="room" type="button" aria-label="Logo: switch the room between office light and dark">ROOM</button>
+  <button id="flip" type="button">Turn over</button>
   <div id="live" class="status">Loading the board&hellip;</div>
-  <div id="hint" class="status">Everyone hold a button &middot; scroll down for settings</div>
+  <div id="hint" class="status"></div>
 </section>
 
 <section class="settings">
   <h2>Picker box</h2>
-  <p>A render of the club's picker board. Everyone holds a button; 3 seconds after the last change a light runs round the held seats and stops on who goes first. MODE switches to the classic picker, where anyone can tap anywhere. AUX turns the board over to show the back.</p>
+  <p>A render of the club's picker board, running the board's own firmware. Hold MODE and press a seat to choose a game; a short tap on MODE starts it again. LAST shows the last result, or the best score. The skull switches the room light.</p>
 
+  <div class="group">
+    <div class="label">Games</div>
+    <dl class="games">
+      <dt>1 Picker</dt><dd>Everyone holds a button. 3 seconds after the last change a light runs round the held seats and stops on who goes first.</dd>
+      <dt>2 Dice</dt><dd>Press the D number for the die. The result shows one digit at a time, then a blank: 1, 7, blank is 17.</dd>
+      <dt>3 Turns</dt><dd>Tap in. The lit seat's turn; press it to pass clockwise. It keeps its place while you play something else.</dd>
+      <dt>4 Quiz</dt><dd>While the 9 and the 0 glow it's ready: the first press wins.</dd>
+      <dt>5 React</dt><dd>Press to start, then wait while the 9 and the 0 glow. When every seat lights, the first press wins, and its time shows in milliseconds. Too early and you're out.</dd>
+      <dt>6 Potato</dt><dd>Tap in. Press your seat to pass the light on; whoever has it when time runs out loses.</dd>
+      <dt>7 Moles</dt><dd>Press to start, then hit the lit seat before it goes out. It gets faster; three misses and it's over.</dd>
+      <dt>8 Simon</dt><dd>Press to start, watch, and repeat. One longer each time.</dd>
+    </dl>
+    <p class="fine">Keyboard: 1 to 8 are the seats, 0 or M is MODE, 9 or L is LAST. With a mouse, right-click holds a button down until you right-click it again.</p>
+  </div>
   <div class="group">
     <div class="label">Room light</div>
     <div class="chips" id="lights"></div>
@@ -112,7 +136,6 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   const BOARD_MCD = 34;   // the board as designed: 270 ohm, typical bin, fresh cell (about 3.2 mA per LED)
   const LAYERS = ["room", "seat1", "seat2", "seat3", "seat4", "seat5", "seat6", "seat7", "seat8", "led9", "led0"];
   const NL = LAYERS.length;
-  const GAMMA16 = [0, 1, 2, 3, 4, 6, 8, 10, 13, 16, 20, 25, 31, 38, 47, 63];   // firmware duty table, 0..63
   // Grid cells, top to bottom: [left seat, right seat]. Seats 1-4 run down the right edge, 5-8 up the left.
   const ROWS = [[8, 1], [7, 2], [6, 3], [5, 4]];
 
@@ -162,7 +185,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     cache[v].catch(() => delete cache[v]);
     return cache[v];
   }
-  // The back (AUX turns the board over): one image, lit by the room only; same texture setup as the front.
+  // The back (Turn over): one image, lit by the room only; same texture setup as the front.
   let backP = null, backV = null, showBack = false, flipping = false;
   function loadBack() {
     if (!backP) {
@@ -196,7 +219,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   // site_room.webp, 28 Nov). Re-measure after new renders.
   const LOGO_REL = { x0: 0.375, x1: 0.625, y0: 0.752, y1: 0.935 };
   const roomEl = document.getElementById("room");
-  // MODE (with the "0" digit beside it) and, mirrored, the AUX button with the "9": notches out of seats 1/2 and 8/7.
+  // MODE (with the "0" digit beside it) and, mirrored, LAST (AUX) with the "9": notches out of seats 1/2 and 8/7.
   const auxEl = document.getElementById("aux");
   let gridBox = { x: 0, y: 0, w: 1, h: 1 }, modeBox = { x: 0, y: 0, w: 0, h: 0 }, auxBox = { x: 0, y: 0, w: 0, h: 0 }, logoBox = { x: 0, y: 0, w: 0, h: 0 };   // boxes relative to the board
   let ext = 0;   // px from the touch area's top down to the board's top edge
@@ -284,8 +307,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   addEventListener("resize", layout);
 
   // ---- LEDs ------------------------------------------------------------------------------------------------------
-  const led = new Array(NL).fill(0);   // duty 0..63: seats at index 1..8, the 9 and 0 digit LEDs at 9 and 10
-  const digits = new Set();            // digit LEDs lit while AUX (9) or MODE (0) is pressed
+  const led = new Array(NL).fill(0);   // average brightness 0..1: seats at index 1..8, the 9 and 0 digit LEDs at 9 and 10
   function draw() {
     if (!cur) return;
     gl.viewport(0, 0, cv.width, cv.height);
@@ -293,121 +315,100 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
     const back = showBack && backV;
     for (let i = 0; i < NL; i++) { gl.activeTexture(gl.TEXTURE0 + i); gl.bindTexture(gl.TEXTURE_2D, back && i === 0 ? backV.tex : cur.tex[i]); }
     const ledScale = BOARD_MCD / RENDER_MCD;
-    gl.uniform1fv(uK, new Float32Array([opt.lux / RENDER_LUX, ...led.slice(1).map(d => back ? 0 : d / 63 * ledScale)]));
+    gl.uniform1fv(uK, new Float32Array([opt.lux / RENDER_LUX, ...led.slice(1).map(d => back ? 0 : d * ledScale)]));
     // Eyes adapt: the room always looks about normal; the LEDs look brighter in the dark and fade out in sunlight.
     gl.uniform1f(uEx, RENDER_LUX / Math.max(opt.lux, 15));
     gl.uniform4fv(uRect, new Float32Array(back ? backV.rect : imgRect));
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   }
 
-  // ---- seats held: one pointer -> the cell it is in -------------------------------------------------------------
-  const ptr = new Map();   // pointerId -> seat
+  // ---- buttons ---------------------------------------------------------------------------------------------------
   function seatAt(x, y) {
     const r = gridEl.getBoundingClientRect(), gx = x - r.left, gy = y - r.top - ext;   // gy from the board's top edge
-    for (const m of [modeBox, auxBox, logoBox])   // the MODE, AUX and logo notches are no seat
+    for (const m of [modeBox, auxBox, logoBox])   // the MODE, LAST and logo notches are no seat
       if (gx >= m.x - 3 && gx <= m.x + m.w + 3 && gy >= m.y - 3 && gy <= m.y + m.h + 3) return 0;
     const c = Math.floor(gx / r.width * 2), f = gy / gridBox.h, row = [0, 1, 2, 3].find(i => f >= ROW_EDGES[i] && f < ROW_EDGES[i + 1]);
     if (c < 0 || c > 1 || row === undefined) return 0;
     return ROWS[row][c];
   }
-  function heldSet() { return new Set([...ptr.values()].filter(Boolean)); }
-  let lastHeldKey = "", since = performance.now();
-  function changed() {
-    const k = [...heldSet()].sort().join(",");
-    if (k !== lastHeldKey) { lastHeldKey = k; since = performance.now(); }
-    for (const s in cells) cells[s].classList.toggle("on", heldSet().has(+s));
-    requestWake();
-  }
-  gridEl.addEventListener("pointerdown", e => { e.preventDefault(); if (showBack || flipping) return; ptr.set(e.pointerId, seatAt(e.clientX, e.clientY)); changed(); });
-  addEventListener("pointermove", e => { if (!ptr.has(e.pointerId)) return; const s = seatAt(e.clientX, e.clientY); if (s !== ptr.get(e.pointerId)) { ptr.set(e.pointerId, s); changed(); } });
-  const up = e => { if (ptr.delete(e.pointerId)) changed(); };
-  addEventListener("pointerup", up); addEventListener("pointercancel", up);
-  for (const ev of ["touchstart", "touchmove"]) gridEl.addEventListener(ev, e => e.preventDefault(), { passive: false });
-  gridEl.addEventListener("contextmenu", e => e.preventDefault());
-  // AUX and MODE light their digit LED while pressed; MODE's link then opens the classic picker on release.
-  for (const [el, d] of [[auxEl, 9], [modeEl, 0]]) {
-    el.addEventListener("pointerdown", () => digits.add(d));
-    for (const ev of ["pointerup", "pointercancel", "pointerleave"]) el.addEventListener(ev, () => digits.delete(d));
+  const MODE_BIT = 1 << 8, LAST_BIT = 1 << 9;   // seats are bits 0-7, as in the firmware
+  const down = new Map();      // key, pointer or right-click latch -> button bit
+  let quick = [];              // [bit, until]: a very quick tap still lasts long enough for the firmware's debounce
+  function press(id, bit) { down.set(id, bit); quick.push([bit, performance.now() + 50]); requestWake(); }
+  function latch(bit) { const id = "latch" + bit; if (!down.delete(id)) press(id, bit); }
+  for (const [el, bitAt] of [[modeEl, () => MODE_BIT], [auxEl, () => LAST_BIT],
+    [gridEl, e => { const s = seatAt(e.clientX, e.clientY); return s ? 1 << (s - 1) : 0; }]]) {
+    el.addEventListener("pointerdown", e => {
+      e.preventDefault();
+      const bit = bitAt(e);
+      if (!bit || showBack || flipping) return;
+      if (e.button === 2) latch(bit); else press("p" + e.pointerId, bit);
+    });
     el.addEventListener("contextmenu", e => e.preventDefault());
+    for (const ev of ["touchstart", "touchmove"]) el.addEventListener(ev, e => e.preventDefault(), { passive: false });
   }
-  addEventListener("pageshow", () => digits.clear());   // back from the classic page with MODE still lit
+  for (const ev of ["pointerup", "pointercancel"]) addEventListener(ev, e => down.delete("p" + e.pointerId));
+  const keyBit = k => k >= "1" && k <= "8" ? 1 << (k - 1) : k === "0" || k === "m" ? MODE_BIT : k === "9" || k === "l" ? LAST_BIT : 0;
+  addEventListener("keydown", e => {
+    const bit = keyBit(e.key.toLowerCase());
+    if (bit && !e.repeat && !e.ctrlKey && !e.altKey && !e.metaKey && !showBack && !flipping) press("k" + e.code, bit);
+  });
+  addEventListener("keyup", e => down.delete("k" + e.code));
+  addEventListener("blur", () => down.clear());
 
-  // AUX turns the board over (about its long side, as the back was rendered) and back again. The back has no seats.
-  const hintFront = hint.innerHTML;
+  // Turns the board over (about its long side, as the back was rendered) and back again. The back has no buttons.
+  const flipEl = document.getElementById("flip");
   async function flip() {
     if (flipping) return;
     flipping = true;
+    down.clear();
     try { await loadBack(); } catch { flipping = false; return; }
     const dir = showBack ? -1 : 1, p = `perspective(${Math.round(Math.max(W, H) * 1.6)}px)`;
     const half = (a, b, easing) => cv.animate([{ transform: `${p} rotateY(${a}deg)` }, { transform: `${p} rotateY(${b}deg)` }],
       { duration: 280, easing, fill: "forwards" }).finished;
     await half(0, 90 * dir, "ease-in");
     showBack = !showBack;
-    ptr.clear(); changed(); state = "wait"; mustRelease = false;
-    linesEl.classList.toggle("back", showBack);
-    auxEl.setAttribute("aria-label", showBack ? "AUX: turn the board back over" : "AUX: turn the board over");
-    hint.innerHTML = showBack ? "The back of the board &middot; AUX turns it over again" : hintFront;
+    stage.classList.toggle("back", showBack);
+    flipEl.textContent = showBack ? "Turn back" : "Turn over";
     draw();
     await half(-90 * dir, 0, "ease-out");
     cv.getAnimations().forEach(a => a.cancel());
     flipping = false;
   }
-  auxEl.addEventListener("click", flip);
-  auxEl.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } });
+  flipEl.addEventListener("click", flip);
 
   let wakeLock = null;
   async function requestWake() {
     if (wakeLock || !("wakeLock" in navigator)) return;
     try { wakeLock = await navigator.wakeLock.request("screen"); wakeLock.addEventListener("release", () => { wakeLock = null; }); } catch {}
   }
-  function randInt(n) { try { const a = new Uint32Array(1); crypto.getRandomValues(a); return a[0] % n; } catch { return Math.floor(Math.random() * n); } }
 
-  // ---- the picker, as the firmware does it (hardware/firmware/src/picker.cpp) -----------------------------------
-  const HOLD_MS = 3000, SHOW_MIN_MS = 10000, SHOW_MAX_MS = 60000;
-  let state = "wait", cand = [], wi = 0, times = [], t0 = 0, mustRelease = false;
-  function setLive(html) { if (live.innerHTML !== html) live.innerHTML = html; live.classList.toggle("off", !html); }
-
-  function tick(now) {
-    led.fill(0);
-    led[9] = digits.has(9) ? 63 : 0; led[10] = digits.has(0) ? 63 : 0;
-    const held = heldSet(), n = held.size;
-    if (state === "wait") {
-      if (mustRelease && n === 0) mustRelease = false;
-      if (mustRelease) { setLive("Let go to start a new round"); }
-      else {
-        let lvl;
-        if (n < 2) lvl = GAMMA16[5];
-        else {   // breathe, faster as the pick gets near: period 900 ms down to 300 ms, levels 4..11
-          const e = Math.min(now - since, HOLD_MS), period = 900 - e / 5;
-          const ph = Math.floor((now % period) * 32 / period), tri = ph < 16 ? ph : 31 - ph;
-          lvl = GAMMA16[4 + (tri >> 1)];
-        }
-        held.forEach(s => led[s] = lvl);
-        const secs = Math.max(0, Math.ceil((HOLD_MS - (now - since)) / 1000));
-        setLive(n >= 2 ? `<b>${n}</b> players &middot; keep holding &middot; ${secs}` : n === 1 ? "Waiting for more players&hellip;" : "");
-        if (n >= 2 && now - since >= HOLD_MS) {
-          cand = [...held].sort((a, b) => a - b);   // seat order is already clockwise
-          wi = randInt(cand.length);
-          times = []; for (let t = 0, gap = 55; t < 1500; t += gap, gap *= 1.16) times.push(t);
-          t0 = now; state = "spin";
-        }
-      }
-    } else if (state === "spin") {
-      const e = now - t0, k = times.length, m = cand.length;
-      let i = -1; for (let j = 0; j < k; j++) if (e >= times[j]) i = j;
-      const idx = (((wi - (k - 1 - i)) % m) + m) % m;
-      cand.forEach((s, j) => led[s] = j === idx ? GAMMA16[13] : GAMMA16[3]);
-      setLive("Choosing&hellip;");
-      if (e >= times[k - 1] + 260) { t0 = now; state = "show"; try { navigator.vibrate && navigator.vibrate([40, 60, 120]); } catch {} }
-    } else if (state === "show") {
-      const e = now - t0, w = cand[wi];
-      const hi = e < 2000 ? Math.floor(e / 125) % 2 === 0 : Math.floor(e / 500) % 2 === 0;
-      led[w] = hi ? GAMMA16[15] : GAMMA16[4];
-      setLive(`Seat <b>${w}</b> goes first`);
-      if ((e >= SHOW_MIN_MS && n === 0) || e >= SHOW_MAX_MS) { state = "wait"; mustRelease = n > 0; since = now; }
-    }
-    hint.classList.toggle("off", n > 0 || state !== "wait");
+  // ---- the board's firmware (games.js, WebAssembly built from hardware/firmware by web/build.py) ----------------
+  // It gets which buttons are down and gives each LED's average brightness; the 1 kHz PWM itself isn't imitated.
+  const GAMES = [["Picker", "Everyone hold a button"], ["Dice", "Press a D number"], ["Turns", "Tap in, then press the lit seat to pass"],
+    ["Quiz", "First press wins"], ["React", "Press to start, then wait for every seat to light"], ["Potato", "Tap in, then press the lit seat to pass it on"],
+    ["Moles", "Press to start, then hit the lit seat"], ["Simon", "Press to start, then repeat the lights"]];
+  let fw = null, fwLeds = 0;
+  function setText(el, t) { if (el.textContent !== t) el.textContent = t; }
+  function tick() {
+    const now = performance.now();
+    quick = quick.filter(q => q[1] > now);
+    let mask = 0;
+    for (const b of down.values()) mask |= b;
+    for (const q of quick) mask |= q[0];
+    fw._web_buttons(mask);
+    for (let i = 0; i < 10; i++) led[i + 1] = fw.HEAPU8[fwLeds + i] / 124;
+    for (const s in cells) cells[s].classList.toggle("on", !!(mask & (1 << (s - 1))));
+    const [name, how] = GAMES[fw._web_game()];
+    setText(live, showBack ? "" : mask & MODE_BIT ? "Press a seat to choose a game" : name);
+    setText(hint, showBack ? "" : how + " \u00b7 hold MODE for games \u00b7 scroll for help");
     draw();
+    requestAnimationFrame(tick);
+  }
+  async function startFirmware() {
+    await new Promise((res, rej) => { const s = document.createElement("script"); s.src = "games.js"; s.onload = res; s.onerror = rej; document.head.append(s); });
+    fw = await PickerGames();
+    fwLeds = fw._web_leds();
     requestAnimationFrame(tick);
   }
 
@@ -429,8 +430,8 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   roomEl.addEventListener("click", () => { opt.lux = opt.lux >= 50 ? 2 : 500; store.set("lux", opt.lux); syncLux(); draw(); });
 
   layout();
-  loadView(VIEW).then(r => { cur = r; layout(); setLive(""); requestAnimationFrame(tick); loadBack().catch(() => {}); })
-    .catch(() => location.replace("classic.html"));   // board images missing: fall back to the classic picker
+  loadView(VIEW).then(async r => { cur = r; layout(); await startFirmware(); loadBack().catch(() => {}); })
+    .catch(e => { console.error(e); location.replace("classic.html"); });   // no images or no WebAssembly: fall back to the classic picker
 })();
 </script>
 </body>
