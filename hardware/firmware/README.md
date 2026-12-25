@@ -79,6 +79,12 @@ Nothing here has run on a real board yet. From this folder, with g++ in a bash s
 g++ -std=c++17 -O2 -I sim/shim -I src sim/sim.cpp src/{main,ui,scores,buttons,picker,dice,turns,quiz,react,potato,moles,simon}.cpp -o .pio/sim && .pio/sim
 ```
 
+## In the browser
+
+`web/build.py` compiles the same game code to WebAssembly (`docs/games.js`), and the site's `index.html?games` plays it on the
+rendered board. Run it again after changing a game. `web/web.cpp` stands in for the hardware; best scores go in the browser's
+storage. It needs Emscripten (how to get it is at the top of `build.py`).
+
 ## Ideas
 
 - Low-battery warning: measure VCC against the internal 1.1 V reference on wake, blink if under about 2.4 V.

@@ -13,3 +13,13 @@ enum Dim : uint8_t { NORMAL, DIMMED, BLANK };
 extern uint8_t leds_dim; // applied to every LED by leds_show()
 static inline uint8_t dimmed(uint8_t duty) { return leds_dim == NORMAL || !duty ? duty : leds_dim == BLANK ? 0 : (duty + 5) / 6; }
 uint8_t gamma16(uint8_t level);   // perceived brightness 0..15 to duty 0..31
+
+// How long an LED pin is on in each frame, in counts of 125: 4 per duty step, or, when the lit pins together would need more
+// than the frame, its share of it (at least one).
+static const uint8_t FRAME = 125;
+static inline uint8_t on_time(uint8_t duty, uint16_t sum) {
+    if (!duty)
+        return 0;
+    uint8_t t = sum * 4 < FRAME ? duty * 4 : (uint16_t)duty * (FRAME - 1) / sum;
+    return t ? t : 1;
+}

@@ -4,7 +4,7 @@
 #include "games.h"
 
 struct Score { uint16_t v, check; };
-static Score EEMEM saved[GAMES];
+Score EEMEM saved[GAMES];
 
 uint16_t best(uint8_t g) {
     uint16_t v = eeprom_read_word(&saved[g].v);

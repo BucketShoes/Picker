@@ -17,9 +17,6 @@
 uint8_t led[LEDS];
 uint8_t leds_dim;
 
-static const uint8_t FRAME = 125;   // counts per frame (1 ms)
-static const uint8_t PER_DUTY = 4;  // counts per duty step: 31 x 4 = 124
-
 struct Frame {
     uint8_t n;                      // segments: the lit pins, then the all-off rest
     uint8_t b[LEDS + 1], d[LEDS + 1], t[LEDS + 1];
@@ -72,9 +69,7 @@ void leds_show() {
     for (uint8_t i = 0; i < LEDS; i++) {
         if (!duty[i])
             continue;
-        uint8_t t = sum * PER_DUTY < FRAME ? duty[i] * PER_DUTY : (uint16_t)duty[i] * (FRAME - 1) / sum;
-        if (!t)
-            t = 1;
+        uint8_t t = on_time(duty[i], sum);
         f.b[n] = IDLE_PB & ~LED_B[i];
         f.d[n] = IDLE_PD & ~LED_D[i];
         f.t[n] = t;
