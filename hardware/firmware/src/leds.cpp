@@ -15,6 +15,7 @@
 #include "leds.h"
 
 uint8_t led[LEDS];
+uint8_t leds_dim;
 
 static const uint8_t FRAME = 125;   // counts per frame (1 ms)
 static const uint8_t PER_DUTY = 4;  // counts per duty step: 31 x 4 = 124
@@ -57,19 +58,21 @@ void leds_show() {
         set_sleep_mode(SLEEP_MODE_IDLE);
         sleep_mode();
     }
+    uint8_t duty[LEDS];
     uint16_t sum = 0;
     for (uint8_t i = 0; i < LEDS; i++) {
         if (led[i] > 31)
             led[i] = 31;
-        sum += led[i];
+        duty[i] = dimmed(led[i]);
+        sum += duty[i];
     }
     volatile Frame &f = frames[front ^ 1];
     uint8_t n = 0, used = 0;
     f.d_last = 0;
     for (uint8_t i = 0; i < LEDS; i++) {
-        if (!led[i])
+        if (!duty[i])
             continue;
-        uint8_t t = sum * PER_DUTY < FRAME ? led[i] * PER_DUTY : (uint16_t)led[i] * (FRAME - 1) / sum;
+        uint8_t t = sum * PER_DUTY < FRAME ? duty[i] * PER_DUTY : (uint16_t)duty[i] * (FRAME - 1) / sum;
         if (!t)
             t = 1;
         f.b[n] = IDLE_PB & ~LED_B[i];

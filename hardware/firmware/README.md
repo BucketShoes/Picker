@@ -26,18 +26,18 @@ pio run -e 328p    # 328P
 |---|---|---|
 | 1 | Picker | As above |
 | 2 | Dice | Press a die: 1 D10, 2 D2, 3 D20, 4 D4, 5 D12, 6 D6, 7 D100, 8 D8. The result repeats until the next press |
-| 3 | Turns | Tap in (3 s after the last tap it starts with a random player). The current player's seat glows; pressing it passes clockwise. Another player pressing theirs takes the turn. An hour without a press before it sleeps |
+| 3 | Turns | Tap in (3 s after the last tap it starts with a random player). The current player's seat glows; pressing it passes clockwise. Another player pressing theirs takes the turn |
 | 4 | Quiz | The first press wins and locks out the rest for 5 s |
 | 5 | React | Press to start; after 2-6 s every seat lights and the first press wins. Then its time in ms. Pressing early puts that seat out |
 | 6 | Potato | Tap in; press to pass the light clockwise. Whoever has it after a hidden 10-30 s loses |
 | 7 | Moles | Press the lit seat before it goes out; it gets faster. 3 lives |
 | 8 | Simon | Repeat the sequence, one longer each round, 5 s per press. The score is the rounds completed |
 
-- **Sleep:** the picker as above; other games after 10 minutes without a press (Turns an hour), or a minute after one ends. It
-  always wakes in the picker.
-- **Hardware test:** MODE + LAST. Every LED lights in turn, then each button lights its own LED (LAST the 9, MODE the 0) and touching
-  the skull lights all the seats. On the 328PB the touch readings come out of the MOSI hole as text, 9600 baud: reading,
-  untouched level, touched. MODE + LAST again leaves.
+- **Left alone:** the picker sleeps as above. Other games dim after 9 minutes without a press, flash at normal brightness at 9:45
+  and go off at 10:00. Turns dims at 10 minutes, flashes at 29 and goes off at 30. A press while dim or flashing only brings
+  the lights back; the game doesn't see it.
+- **Waking** always starts the picker, but LAST then goes back to the game it went to sleep in and shows its result (Turns carries on
+  with the same players and turn), until there is a new pick or another game is started.
 - **Power-up** (cell in): one lap of the seats, then the 9 and the 0, which also checks every LED.
 - **Stuck button** (in a pocket): one button held alone for a minute sends it to sleep with that button driven low
   (no pull-up current) and ignored, and the watchdog looks every 8 s (about 3 µA) until it is released. Any button
@@ -55,8 +55,8 @@ pio run -e 328p    # 328P
 - **Buttons:** polled every 4 ms, each debounced on its own over 4 samples (12-16 ms), so who was first is right to 4 ms.
   Closer than that is a tie, decided at random. Arduino's `millis()` runs as usual (Timer 0).
 - **Skull touch pad** (`touch.cpp`, 328PB only): charge sharing with the ADC, read between LED edges, with the guard ring
-  driven. Only the hardware test uses it; what it does in the games isn't decided. Its thresholds are guesses until it has been tried on a
-  board.
+  driven. The games don't use it yet; what it does isn't decided. Its thresholds are guesses until it has
+  been tried on a board: `pio run -e touchtune` builds a separate program that prints the readings on the MOSI hole.
 - **Structure:** a game is a function that runs until `tick()` says to stop (`games.h`); `ui.cpp` has the menu, digits, LAST and
   tapping in.
 - **Randomness:** the exact time (`micros()`) of every button change is stirred into the generator.
@@ -72,7 +72,7 @@ equivalent set.
 ## Trying it without a board
 
 `sim/sim.cpp` runs the real game, menu and debounce code on a PC with scripted players, and checks the results (dice and picker
-fairness, reaction times, scores, sleeping). Not covered: LED PWM, power-down sleep, the touch pad and the hardware test.
+fairness, reaction times, scores, sleeping). Not covered: LED PWM, power-down sleep and the touch pad.
 Nothing here has run on a real board yet. From this folder, with g++ in a bash shell:
 
 ```

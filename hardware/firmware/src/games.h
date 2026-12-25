@@ -5,7 +5,7 @@
 #include "board.h"
 
 // Seat n on the legend is number n - 1 here.
-enum Game : uint8_t { PICKER, DICE, TURNS, QUIZ, REACT, POTATO, MOLES, SIMON, GAMES, TEST = GAMES, SLEEP = 0xFF };
+enum Game : uint8_t { PICKER, DICE, TURNS, QUIZ, REACT, POTATO, MOLES, SIMON, GAMES, SLEEP = 0xFF };
 
 void picker_run();
 void dice_run();
@@ -15,20 +15,25 @@ void react_run();
 void potato_run();
 void moles_run();
 void simon_run();
-void test_run();      // hardware test (MODE + LAST)
 
 extern uint8_t game;       // the one running
 extern uint8_t next_game;  // what main.cpp starts when it returns
+extern uint8_t slept_in;   // the game it last went to sleep in: LAST in the picker goes back to it. PICKER: none
+extern bool resumed;       // this game was brought back like that: carry on where it was, if it can
 
-static const uint32_t IDLE_MS = 600000;      // no button for this long: sleep
-static const uint32_t IDLE_OVER_MS = 60000;  // the same, between games
+// With no button pressed the lights dim, then flash at normal brightness as a warning, then it sleeps. A press while they
+// are dim or flashing only brings them back: no game sees it.
+struct Idle { uint16_t dim_s, flash_s, off_s; };
+static const Idle IDLE = {540, 585, 600};            // 9:00, 9:45, 10:00
+static const Idle IDLE_TURNS = {600, 1740, 1800};    // 10, 29, 30 min
 
-void ui_begin(uint32_t idle_ms = IDLE_MS);   // main.cpp calls it before each game; a game can call it to change the limit
-bool tick();                                 // service() plus the MODE menu and the idle limit. True: the game must return
+void ui_begin(const Idle &idle = IDLE);      // main.cpp calls it before each game; a game can call it to change the times
+bool tick();                                 // service() plus the MODE menu and the idle times. True: the game must return
 bool leaving();                              // tick() has returned true
 void leave(uint8_t to);                      // make tick() return true
 bool wait(uint16_t ms);                      // tick() for that long. True: the game must return
 bool pause(uint16_t ms);                     // also ends early on a press (left for take_presses()). True: either happened
+void show_result();                          // what LAST shows
 uint8_t seat_presses();                      // new seat presses; LAST, if pressed, shows the last or best result first
 
 void light(uint8_t i, uint8_t level);        // only this LED (0-7 seats, DIGIT9, DIGIT0); level as gamma16()

@@ -201,8 +201,8 @@ within a category don't cross.
 
 ## Skull touch button (24 Dec 2026)
 
-The small skull on the top is a touch pad, read only while awake. What it does is undecided; only the firmware's
-hardware test reads it so far.
+The small skull on the top is a touch pad, read only while awake. What it does is undecided; only the firmware's `touchtune`
+build reads it so far.
 - **Copper:** `TSKULL`, a HAND-MADE footprint (`HANDMADE_SKULL_TOUCH`) made by `pcb/tools/skull_touch.py` from the skull's own silkscreen,
   smoothed: a 0.3 mm guard ring whose outer edge is the silk's edge (so the pour's clearance outlines the skull), then a 0.3 mm gap, then a
   solid pad 8.2 × 10.3 mm, all under the mask and silk. The ring opens at the upper right, where the pad's track comes in. The bottom
@@ -298,8 +298,8 @@ hardware test reads it so far.
    - Baseline mode (must work hundreds of times and survive years on a shelf): wake on a press, pick once at least two buttons
      are held, 3 s after the last press (like the web version), then sleep after a short while.
    - Other games (e.g. Simon) may run at full power, but sleep when the game ends or after about 10 min idle.
-   - **Written** in [`firmware/`](firmware) (25 Dec 2026): all eight games on the legend, the MODE menu, LAST, best scores in EEPROM, and a
-     hardware test for new boards. Builds for both chips and its games pass a PC simulation; not yet run on hardware.
+   - **Written** in [`firmware/`](firmware) (25 Dec 2026): all eight games on the legend, the MODE menu, LAST, best scores in EEPROM.
+     Builds for both chips and its games pass a PC simulation; not yet run on hardware.
 5. **JLC dry run:** done 26 Nov; it showed the BOM goes through Economic PCBA (a few Extended parts, all simple ones). The
    ordering flow only checks the BOM and part placement against footprints, never the copper; parts it misses can be
    added after the boards ship. Not repeated.

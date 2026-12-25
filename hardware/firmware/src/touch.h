@@ -1,5 +1,5 @@
 // The skull touch pad (328PB only: on a 328P its pin is analog input only, and this always reads "not touched").
-// No game uses it yet; the hardware test does. Not tried on a real board: the thresholds are guesses until then.
+// No game uses it yet, only the touchtune build. Not tried on a real board: the thresholds are guesses until then.
 #pragma once
 #include <stdint.h>
 

@@ -1,5 +1,5 @@
 // Plays the games on a PC: the real game, menu and debounce code, with scripted players pressing buttons in virtual time.
-// Not covered: LED PWM, power-down sleep, the touch pad and the hardware test, which need a real board.
+// Not covered: LED PWM, power-down sleep and the touch pad, which need a real board.
 //   g++ -std=c++17 -Wall -Wextra -I sim/shim -I src sim/sim.cpp src/{main,ui,scores,buttons,picker,dice,turns,quiz,react,potato,moles,simon}.cpp -o .pio/sim && .pio/sim
 #include <Arduino.h>
 #include <stdio.h>
@@ -22,7 +22,7 @@ static std::function<uint16_t(uint32_t)> player;    // called every ms with the 
 static uint32_t began;
 static int sleeps, fails;
 static bool asleep, no_jitter;
-uint8_t led[LEDS];
+uint8_t led[LEDS], leds_dim;
 static uint8_t shown[LEDS];
 
 uint32_t millis() { return now_ms; }
@@ -37,7 +37,7 @@ uint16_t btn_raw() { return raw; }
 void board_init() {}
 void leds_start() {}
 void leds_stop() {}
-void leds_show() { for (int i = 0; i < LEDS; i++) { if (led[i] > 31) { printf("FAIL duty\n"); fails++; } shown[i] = led[i]; } }
+void leds_show() { for (int i = 0; i < LEDS; i++) { if (led[i] > 31) { printf("FAIL duty\n"); fails++; } shown[i] = dimmed(led[i]); } }
 void leds_clear() { for (auto &l : led) l = 0; leds_show(); }
 uint8_t gamma16(uint8_t l) { static const uint8_t G[] = {0, 1, 2, 3, 4, 5, 6, 7, 9, 11, 13, 16, 19, 23, 27, 31}; return G[l > 15 ? 15 : l]; }
 void power_sleep() {
@@ -49,7 +49,6 @@ void power_sleep() {
     asleep = false;
     buttons_reset(stuck);
 }
-void test_run() { next_game = PICKER; }
 
 static void check(bool ok, const std::string &what) {
     printf("%s  %s\n", ok ? "ok  " : "FAIL", what.c_str());
@@ -64,6 +63,8 @@ static void run(uint8_t g, uint32_t ms, std::function<uint16_t(uint32_t)> p) {
     stop_at = now_ms + ms;
     sleeps = 0;
     game = g;
+    resumed = false;
+    slept_in = PICKER;
     try { for (;;) loop(); } catch (Done &) {}
 }
 static uint16_t S(int seat) { return 1 << (seat - 1); }
@@ -151,8 +152,32 @@ int main() {
         return script(v)(t); });
       bool ok = seq.size() > 6; for (size_t i = 1; i < seq.size(); i++) { int a = seq[i - 1], b = seq[i]; ok &= (a == 1 && b == 4) || (a == 4 && b == 6) || (a == 6 && b == 1); }
       std::string s; for (int x : seq) s += std::to_string(x) + " "; check(ok, "turns pass clockwise round the players who tapped in: " + s); }
-    run(TURNS, 3000000, script({{500, S(1)}, {800, S(4)}}));
-    check(sleeps == 0, "a 50 minute turn doesn't put it to sleep");
+
+    // Left alone. The brightest any LED gets, second by second, from the last press.
+    auto watch = [](uint8_t g, std::vector<Press> v, uint32_t s0, uint32_t secs, std::function<void(int, int, int)> f) {
+        int lo = 99, hi = 0; auto p = script(v);
+        run(g, s0 + secs * 1000, [&](uint32_t t) { int m = 0; for (int i = 0; i < LEDS; i++) m = std::max<int>(m, shown[i]); if (t >= s0) { lo = std::min(lo, m); hi = std::max(hi, m); if ((t - s0) % 1000 == 999) { f((t - s0) / 1000, lo, hi); lo = 99; hi = 0; } } return p(t); }); };
+    { bool ok = true; int off = 0;
+      watch(TURNS, {{500, S(1)}, {800, S(4)}, {5000, S(1)}, {5000, S(4)}}, 5000, 1810, [&](int s, int lo, int hi) {
+        if (s > 1 && s < 598) ok &= lo == 31; 
+        if (s > 602 && s < 1738) ok &= lo == 6 && hi == 6;
+        if (s > 1742 && s < 1798) ok &= lo == 0 && hi == 31;
+        if (s > 1802) { ok &= hi == 0; off++; } });
+      check(ok && off && sleeps == 1, "turns: full to 10 min, dim to 29, flashing to 30, then off"); }
+    { bool ok = true;
+      watch(DICE, {}, 0, 610, [&](int s, int lo, int hi) { if (s > 1 && s < 538) ok &= lo == 3; if (s > 542 && s < 583) ok &= lo == 1 && hi == 1; if (s > 587 && s < 598) ok &= lo == 0 && hi == 3; if (s > 602) ok &= hi == 0; });
+      check(ok && sleeps == 1, "dice: dim at 9:00, flashing at 9:45, off at 10:00"); }
+    { int before = 0, after = 0; run(TURNS, 720000, [&](uint32_t t) -> uint16_t { if (t == 650000) before = last_result[TURNS]; if (t == 701000) after = last_result[TURNS];
+        return script({{500, S(1)}, {800, S(4)}, {700000, uint16_t(S(1) | S(4))}})(t); });
+      check(before == after && shown[before - 1] == 31, "turns: a tap while dim only brings the light back");
+      run(TURNS, 720000, [&](uint32_t t) -> uint16_t { if (t == 650000) before = last_result[TURNS]; return script({{500, S(1)}, {800, S(4)}, {700000, uint16_t(S(1) | S(4))}, {702000, uint16_t(S(1) | S(4))}})(t); });
+      check(before != last_result[TURNS], "turns: the next tap passes"); }
+    { int before = 0; Reader r; const uint32_t W = 2000000;
+      auto p = script({{500, S(1)}, {800, S(4)}, {1100, S(6)}, {W, S(4)}, {W + 1500, L}});
+      run(TURNS, W + 12000, [&](uint32_t t) { if (t == 1000000) before = last_result[TURNS]; if (t > W + 1500) r.see(t); return p(t); });
+      check(game == TURNS && last_result[TURNS] == before && lit() == before - 1 && r.s[0] - '0' == before, "turns: off, woken by a seat, LAST brings it back with the same player");
+      run(TURNS, W + 5000, script({{500, S(1)}, {800, S(4)}, {W, L}})); check(game == TURNS, "turns: woken with LAST goes straight back");
+      run(TURNS, W + 20000, script({{500, S(1)}, {800, S(4)}, {W, uint16_t(S(2) | S(3)), 4500}, {W + 17000, L}})); check(game == PICKER, "a new pick after waking: LAST is the pick's"); }
 
     // Quiz
     { int w[9] = {}; bool ok = true;

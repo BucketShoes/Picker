@@ -8,7 +8,6 @@
 static const uint16_t LOCK_MS = 5000;
 
 void quiz_run() {
-    take_presses();
     for (;;) {
         light_seats(SEAT_BITS, 2);
         if (tick())

@@ -3,17 +3,27 @@
 #include "games.h"
 #include "leds.h"
 
-uint8_t game, next_game;
+uint8_t game, next_game, slept_in;
+bool resumed;
 uint16_t last_result[GAMES] = {NONE, NONE, NONE, NONE, NONE, NONE, NONE, NONE};
 
 static bool left;
-static uint32_t idle_limit, active;
+static Idle idle_times;
+static uint32_t active;
 static uint16_t was_held;
 
-void ui_begin(uint32_t idle_ms) {
+static void set_dim(uint8_t d) {
+    if (leds_dim != d) {
+        leds_dim = d;
+        leds_show();      // again, with whatever the game last drew
+    }
+}
+
+void ui_begin(const Idle &idle) {
     left = false;
-    idle_limit = idle_ms;
+    idle_times = idle;
     active = millis();
+    set_dim(NORMAL);
 }
 
 bool leaving() { return left; }
@@ -23,8 +33,8 @@ void leave(uint8_t to) {
     left = true;
 }
 
-// MODE is down: every seat glows, the current game brighter. A seat picks that game, LAST the hardware test. A short
-// tap without either starts the current game again; a longer look changes nothing.
+// MODE is down: every seat glows, the current game brighter. A seat picks that game. A short tap without
+// one starts the current game again; a longer look changes nothing.
 static void menu() {
     static const uint16_t TAP_MS = 700;
     static const uint32_t STUCK_MS = 60000;
@@ -37,14 +47,11 @@ static void menu() {
         light_seats(1 << game, 13, 3);
         service();
         uint16_t p = take_presses();
-        if (p & (SEAT_BITS | AUX_BIT)) {
-            uint8_t g = p & SEAT_BITS ? __builtin_ctz(p) : TEST;
+        if (p & SEAT_BITS) {
+            uint8_t g = __builtin_ctz(p & SEAT_BITS);
+            light(g, 15);
+            wait_ms(500);
             leds_clear();
-            if (g < SEATS) {
-                light(g, 15);
-                wait_ms(500);
-                leds_clear();
-            }
             buttons_ignore_held();
             leave(g);
             return;
@@ -68,16 +75,27 @@ bool tick() {
     if (left)
         return true;
     service();
+    uint32_t idle = millis() - active;
+    bool warning = idle >= idle_times.dim_s * 1000UL;
+    if (warning && pressed()) {
+        take_presses();
+        buttons_ignore_held();
+        active = millis();
+        idle = 0;
+        warning = false;
+    }
+    if (idle >= idle_times.off_s * 1000UL) {
+        leave(SLEEP);
+        return true;
+    }
+    set_dim(!warning ? NORMAL : idle < idle_times.flash_s * 1000UL ? DIMMED : idle / 400 % 2 ? BLANK : NORMAL);
     if (held() & MODE_BIT) {
         menu();
         active = millis();
     }
-    if (held() != was_held || pressed()) {
-        was_held = held();
+    if ((held() & ~was_held) || pressed())   // letting go doesn't count
         active = millis();
-    }
-    if (!left && millis() - active >= idle_limit)
-        leave(SLEEP);
+    was_held = held();
     return left;
 }
 
@@ -150,7 +168,7 @@ bool show_number(uint16_t v, uint8_t times) {
 }
 
 // The current game's best result where it keeps one, otherwise its last. Nothing yet: one faint blink.
-static void show_result() {
+void show_result() {
     uint16_t v = game == REACT || game == MOLES || game == SIMON ? best(game) : last_result[game];
     leds_clear();
     if (pause(150))
@@ -178,7 +196,7 @@ static uint8_t breath(uint16_t period) {   // 0..15..0
 }
 
 int8_t wait_start() {
-    ui_begin(IDLE_OVER_MS);
+    ui_begin();
     for (;;) {
         if (tick())
             return -1;
@@ -196,7 +214,7 @@ bool join(uint8_t &players) {
     static const uint16_t GO_MS = 3000;
     players = 0;
     uint32_t since = millis();
-    ui_begin(IDLE_OVER_MS);
+    ui_begin();
     for (;;) {
         if (tick())
             return true;
