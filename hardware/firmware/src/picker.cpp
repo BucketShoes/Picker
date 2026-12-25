@@ -1,6 +1,6 @@
 // Turn picker, as the web version: everyone holds their button; 3 s after the last press or release, with at least 2
 // held, a light runs round the held seats, slows down and stops on one. That seat flashes until everyone lets go
-// (at least 10 s), then it goes back to waiting, and to sleep after 5 s with nothing held.
+// (at least 10 s), then it goes back to waiting, and to sleep after 5 s with nothing held. LAST shows the last winner.
 #include <Arduino.h>
 #include "board.h"
 #include "buttons.h"
@@ -12,16 +12,6 @@ static const uint16_t SLEEP_EMPTY_MS = 5000; // nothing held
 static const uint32_t SLEEP_ALONE_MS = 60000;// one button held on its own (likely stuck): sleep, treating it as stuck
 static const uint16_t SHOW_MIN_MS = 10000;   // the winner shows for at least this long
 static const uint32_t SHOW_MAX_MS = 60000;   // ...and until released, but no longer than this
-
-void spin(uint8_t level, uint16_t step_ms) {
-    for (uint8_t s = 0; s < SEATS; s++) {
-        leds_clear();
-        led[s] = level;
-        leds_show();
-        wait_ms(step_ms);
-    }
-    leds_clear();
-}
 
 static void draw_waiting(uint8_t h, uint8_t n, uint32_t since) {
     uint8_t lvl;
@@ -41,7 +31,7 @@ static void draw_waiting(uint8_t h, uint8_t n, uint32_t since) {
     leds_show();
 }
 
-static uint8_t pick_and_show(uint8_t h) {
+static void pick_and_show(uint8_t h) {
     uint8_t cand[SEATS], n = 0;
     for (uint8_t s = 0; s < SEATS; s++)   // seat order is already clockwise
         if ((h >> s) & 1)
@@ -59,19 +49,23 @@ static uint8_t pick_and_show(uint8_t h) {
     uint32_t t0 = millis();
     for (uint8_t i = 0; i < k; i++) {
         while (millis() - t0 < times[i])
-            service();
+            if (tick())
+                return;
         uint8_t idx = (uint8_t)(((int16_t)wi - (k - 1 - i)) % n + n) % n;
         for (uint8_t j = 0; j < n; j++)
             led[cand[j]] = j == idx ? gamma16(13) : gamma16(3);
         leds_show();
     }
-    wait_ms(260);
+    if (wait(260))
+        return;
 
     // Winner: flash bright/dim, fast for 2 s then slower; everything else off.
     uint8_t w = cand[wi];
+    last_result[PICKER] = w + 1;
     t0 = millis();
     for (;;) {
-        service();
+        if (tick())
+            return;
         uint32_t e = millis() - t0;
         if ((e >= SHOW_MIN_MS && !(held() & SEAT_BITS)) || e >= SHOW_MAX_MS)
             break;
@@ -84,21 +78,17 @@ static uint8_t pick_and_show(uint8_t h) {
     leds_clear();
     buttons_ignore_held();   // anyone still holding has to let go before the next round
     take_presses();
-    return w;
 }
 
-Next picker_run() {
+void picker_run() {
     uint8_t prev = 0;
     uint32_t since = millis();
-    take_presses();
     for (;;) {
-        service();
-        uint16_t presses = take_presses();
+        if (tick())
+            return;
+        if (pressed() && !seat_presses())   // LAST showed the last winner
+            since = millis();
         uint8_t h = held() & SEAT_BITS;
-        if ((presses & MODE_BIT) && !h) {
-            leds_clear();
-            return TO_SIMON;
-        }
         if (h != prev) {
             prev = h;
             since = millis();
@@ -112,8 +102,8 @@ Next picker_run() {
             continue;
         }
         if ((n == 0 && quiet >= SLEEP_EMPTY_MS) || (n == 1 && quiet >= SLEEP_ALONE_MS)) {
-            leds_clear();
-            return TO_SLEEP;
+            leave(SLEEP);
+            return;
         }
         draw_waiting(h, n, since);
     }

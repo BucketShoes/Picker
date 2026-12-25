@@ -1,4 +1,4 @@
-// Picker box: wakes on any button in the turn picker, MODE switches to Simon, and it sleeps when left alone.
+// Picker box: wakes on any button in the turn picker; MODE + a seat switches game; it sleeps when left alone.
 #include <Arduino.h>
 #include "board.h"
 #include "buttons.h"
@@ -6,16 +6,28 @@
 #include "leds.h"
 #include "power.h"
 
+static void (*const RUN[])() = {picker_run, dice_run, turns_run, quiz_run, react_run, potato_run, moles_run, simon_run, test_run};
+
 void setup() {
     board_init();
     buttons_reset(0);
     leds_start();
-    spin(gamma16(12), 80);   // on power-up (cell in): one lap, which also checks every LED
+    spin(12, 80);            // on power-up (cell in): one lap, then the digits, which also checks every LED
+    light(DIGIT9, 15);
+    wait_ms(250);
+    light(DIGIT0, 15);
+    wait_ms(250);
+    leds_clear();
 }
 
 void loop() {
-    if (picker_run() == TO_SIMON)
-        simon_run();         // then back to the picker, which sleeps when left alone
-    else
+    next_game = game;        // unless something asks for another
+    ui_begin();
+    RUN[game]();
+    leds_clear();
+    if (next_game == SLEEP) {
         power_sleep();       // returns on a press, which then counts in the picker
+        next_game = PICKER;
+    }
+    game = next_game;
 }

@@ -15,11 +15,30 @@ pio run -e 328p    # 328P
   they breathe faster for 3 s; any press or release restarts the 3 s. Then a light runs round the held seats, slows, and
   stops on one. That seat flashes until everyone lets go (at least 10 s). Then a new round can start, or after 5 s with
   nothing held it sleeps.
-- **MODE** (with no seat held) starts **Simon**: the board plays a sequence of seats and the table repeats it; it grows
-  by one each round and speeds up. A wrong press or 5 s without one ends it: everything flashes, the right seat flashes,
-  then the score (rounds completed: a lap per 8, then the rest as lit seats from seat 1). MODE leaves at any time. Either
-  way it goes back to the picker, which sleeps when left alone.
-- **Power-up** (cell in): one lap of the seats, which also checks every LED.
+- **Choosing a game:** hold MODE (every seat glows, the current game brighter) and press a seat, as printed on the board.
+  A short tap on MODE starts the current game again; holding it without choosing changes nothing.
+- **LAST** (by the 9) shows the current game's result as digits: the last one for the picker, dice, turns, quiz and hot potato, the
+  best one for reaction, whack-a-mole and Simon. One faint blink means there isn't one yet. It works between rounds, not in the
+  middle of one. Best results are in EEPROM; the rest last until the cell comes out.
+- **Numbers** light digit by digit (seats 1-8, and the 9 and 0), then a blank, and repeat: 17 is 1, 7, blank.
+
+| Seat | Game | How it plays |
+|---|---|---|
+| 1 | Picker | As above |
+| 2 | Dice | Press a die: 1 D10, 2 D2, 3 D20, 4 D4, 5 D12, 6 D6, 7 D100, 8 D8. The result repeats until the next press |
+| 3 | Turns | Tap in (3 s after the last tap it starts with a random player). The current player's seat glows; pressing it passes clockwise. Another player pressing theirs takes the turn. An hour without a press before it sleeps |
+| 4 | Quiz | The first press wins and locks out the rest for 5 s |
+| 5 | React | Press to start; after 2-6 s every seat lights and the first press wins. Then its time in ms. Pressing early puts that seat out |
+| 6 | Potato | Tap in; press to pass the light clockwise. Whoever has it after a hidden 10-30 s loses |
+| 7 | Moles | Press the lit seat before it goes out; it gets faster. 3 lives |
+| 8 | Simon | Repeat the sequence, one longer each round, 5 s per press. The score is the rounds completed |
+
+- **Sleep:** the picker as above; other games after 10 minutes without a press (Turns an hour), or a minute after one ends. It
+  always wakes in the picker.
+- **Hardware test:** MODE + LAST. Every LED lights in turn, then each button lights its own LED (LAST the 9, MODE the 0) and touching
+  the skull lights all the seats. On the 328PB the touch readings come out of the MOSI hole as text, 9600 baud: reading,
+  untouched level, touched. MODE + LAST again leaves.
+- **Power-up** (cell in): one lap of the seats, then the 9 and the 0, which also checks every LED.
 - **Stuck button** (in a pocket): one button held alone for a minute sends it to sleep with that button driven low
   (no pull-up current) and ignored, and the watchdog looks every 8 s (about 3 µA) until it is released. Any button
   still held when it goes to sleep is treated the same way.
@@ -33,9 +52,13 @@ pio run -e 328p    # 328P
   pair (or one digit) ever draws current. Duty 0-31 per pin (`led[]`: seats 0-7, then `DIGIT9` and `DIGIT0`;
   `gamma16()` for even brightness steps). One pin at full is on for 124 of every 125 counts; when the lit pins add up to
   more than a frame, they're all scaled down together, so with n seats lit at full each gets 1/n.
-  The digits are driven but nothing lights them yet.
-- **Buttons:** polled every 4 ms, debounced over 4 samples. AUX (PB5, also ISP SCK) is read and wakes it like the
-  others (`AUX_BIT`), but nothing uses it yet. Arduino's `millis()` runs as usual (Timer 0).
+- **Buttons:** polled every 4 ms, each debounced on its own over 4 samples (12-16 ms), so who was first is right to 4 ms.
+  Closer than that is a tie, decided at random. Arduino's `millis()` runs as usual (Timer 0).
+- **Skull touch pad** (`touch.cpp`, 328PB only): charge sharing with the ADC, read between LED edges, with the guard ring
+  driven. Only the hardware test uses it; what it does in the games isn't decided. Its thresholds are guesses until it has been tried on a
+  board.
+- **Structure:** a game is a function that runs until `tick()` says to stop (`games.h`); `ui.cpp` has the menu, digits, LAST and
+  tapping in.
 - **Randomness:** the exact time (`micros()`) of every button change is stirred into the generator.
 - **Pins:** all in `board.h`. If routing swaps pins within a category, only those tables change.
 
@@ -46,24 +69,17 @@ Over ISP (the JISP holes: GND VCC RST SCK MISO MOSI), cell out. The programmer (
 or slower). Fuses don't need changing (brown-out detection is off from the factory); `pio run -t fuses` writes MiniCore's
 equivalent set.
 
-## Ideas for more games
+## Trying it without a board
 
-- MODE in the picker could first show the previous winner, then a second press for Simon.
-- Turn tracker: the current player's seat glows; they press it to pass to the next clockwise.
-- Quiz buzzer: first press locks out the rest; MODE resets.
-- Reaction game: all seats light at a random moment; fastest press wins, early presses are out.
-- Hot potato: a light passes as each holder presses; when the hidden timer runs out, whoever has it loses.
-- Whack-a-mole: seats light at random for shorter and shorter times; press it while it's lit. Solo or shared score.
+`sim/sim.cpp` runs the real game, menu and debounce code on a PC with scripted players, and checks the results (dice and picker
+fairness, reaction times, scores, sleeping). Not covered: LED PWM, power-down sleep, the touch pad and the hardware test.
+Nothing here has run on a real board yet. From this folder, with g++ in a bash shell:
+
+```
+g++ -std=c++17 -O2 -I sim/shim -I src sim/sim.cpp src/{main,ui,scores,buttons,picker,dice,turns,quiz,react,potato,moles,simon}.cpp -o .pio/sim && .pio/sim
+```
+
+## Ideas
+
 - Low-battery warning: measure VCC against the internal 1.1 V reference on wake, blink if under about 2.4 V.
-
-## Plans (not built yet)
-
-- **Choosing a game:** hold MODE and press seat n for game n, as printed beside the seats: 1 Picker, 2 Dice, 3 Turn tracker,
-  4 Quiz buzzer, 5 Reaction, 6 Hot potato, 7 Whack-a-mole, 8 Simon. The picker stays the mode it always wakes in.
-- **LAST** (the button by the 9): shows the current game's last result, or its high score where that makes sense: last for the
-  picker, dice and quiz; best for reaction (and probably Simon and whack-a-mole).
-- **Dice:** press a die, as printed by the switches: 1 D10, 2 D2, 3 D20, 4 D4, 5 D12, 6 D6, 7 D100, 8 D8. The result shows as
-  digits in turn, then a blank, repeating: 17 is 1, 7, blank. A short gap between digits too, so 11 reads as two ones.
-- **High scores:** one per game in EEPROM (1 KB on both chips; the EESAVE fuse keeps it across reflashing). Shown before
-  a game starts and flashed when beaten. With LEDs for 9 and 0 (see `../design.md`, Open 2), the 10 LEDs can show a
-  score as decimal digits, one digit at a time.
+- Something for the skull to do.

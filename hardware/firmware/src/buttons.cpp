@@ -3,30 +3,36 @@
 #include "board.h"
 #include "buttons.h"
 
-static uint16_t stable, cand, ignored, edges;
-static uint8_t same;
+static uint16_t stable, seen, ignored, edges;
+static uint8_t differs[BUTTONS];   // polls in a row that a button has read differently from `down`
+static uint16_t down;              // debounced, ignored buttons included
 static uint32_t last_poll;
 
 void buttons_reset(uint16_t ignore) {
-    stable = cand = edges = 0;
-    same = 0;
+    stable = seen = edges = down = 0;
+    for (uint8_t i = 0; i < BUTTONS; i++)
+        differs[i] = 0;
     ignored = ignore;
 }
 
+// Each button on its own, so one bouncing or pressed a moment later doesn't hold up another (who was first matters).
 static void poll() {
     uint16_t r = btn_raw();
-    if (r != cand) {          // still changing (or bouncing)
-        cand = r;
-        same = 0;
+    if (r != seen) {
+        seen = r;
         rng_mix(micros());
-        return;
     }
-    if (same < 3) {           // needs 4 equal samples (12-16 ms)
-        same++;
-        return;
+    for (uint8_t i = 0; i < BUTTONS; i++) {
+        uint16_t bit = 1u << i;
+        if (!((r ^ down) & bit)) {
+            differs[i] = 0;
+        } else if (++differs[i] == 4) {   // 4 equal polls: 12-16 ms after it changed
+            down ^= bit;
+            differs[i] = 0;
+        }
     }
-    ignored &= r;             // an ignored button counts again once it has been released
-    uint16_t now = r & ~ignored;
+    ignored &= down;          // an ignored button counts again once it has been released
+    uint16_t now = down & ~ignored;
     edges |= now & ~stable;
     stable = now;
 }
@@ -38,6 +44,8 @@ uint16_t take_presses() {
     edges = 0;
     return e;
 }
+
+bool pressed() { return edges; }
 
 void buttons_ignore_held() {
     ignored |= stable;
@@ -75,5 +83,7 @@ static uint32_t rng() {   // xorshift32
     rs ^= rs << 5;
     return rs;
 }
+
+uint16_t rng16() { return rng() >> 16; }
 
 uint8_t rng_below(uint8_t n) { return rng() % n; }
